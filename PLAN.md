@@ -212,6 +212,10 @@
 - Files: `frontend/src/meals/Food.jsx`, `foodmath.js`, `foodmath.test.js`, `i18n.js`, `meals.css`
 - Status: done
 
+### 37. feat: look up a named brand's official numbers on the web
+- Files: `app/services/brand_lookup.py`, `food_estimate.py`, `tests/test_brand_lookup.py`, `Food.jsx`
+- Status: done
+
 ## 收工前
 1. `uv run ruff check . && uv run pytest -q`；`cd frontend && npm run lint && npm test && npm run build`
 2. `/verify-tests` 看新測試

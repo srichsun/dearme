@@ -9,12 +9,13 @@ nutrition-label photo is different: the model reads the printed numbers
 and we trust them ("label").
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from app.services import chat_model, food_items, nutrition_db
+from app.services import brand_lookup, chat_model, food_items, nutrition_db
 
 NUTRIENTS = ("kcal", "protein", "carbs", "fat")
 
@@ -26,6 +27,15 @@ class _Item(BaseModel):
     protein: float = Field(description="grams of protein")
     carbs: float = Field(description="grams of carbohydrate")
     fat: float = Field(description="grams of fat")
+    brand: str | None = Field(
+        default=None,
+        description=(
+            "for a branded or packaged product, the brand and product as the person said it, "
+            "e.g. 'ON Gold Standard Whey Isolate 香草', '麥當勞 無敵豬肉滿福堡加蛋', '7-11 御飯糰 鮪魚'; "
+            "empty for plain foods"
+        ),
+    )
+    url: str | None = None
     published: bool = Field(
         default=False,
         description=(
@@ -82,6 +92,37 @@ def _far_apart(a: float, b: float) -> bool:
     return max(a, b) / min(a, b) >= 3
 
 
+MAX_LOOKUPS = 3
+
+
+def find_brands(estimate: _Estimate, user_id: str | None) -> _Estimate:
+    """For each named brand the person hasn't saved, fetch the maker's own
+    numbers and put them on the item, scaled to the grams eaten. In
+    parallel: each lookup is a web search."""
+    todo = [
+        it for it in estimate.items
+        if it.brand and not it.published and it.grams >= 0
+        and not (user_id and (food_items.match(user_id, it.name) or food_items.match(user_id, it.brand)))
+    ][:MAX_LOOKUPS]
+    if not todo:
+        return estimate
+    with ThreadPoolExecutor(max_workers=MAX_LOOKUPS) as pool:
+        found = list(pool.map(lambda it: brand_lookup.lookup(it.brand), todo))
+    for it, official in zip(todo, found):
+        if not official:
+            continue
+        serving = official["serving_g"]
+        factor = (it.grams / serving) if (serving and it.grams > 0) else 1.0
+        for n in ("kcal", "protein", "carbs", "fat"):
+            setattr(it, n, official[n] * factor)
+        if not it.grams and serving:
+            it.grams = serving
+        it.published, it.url = True, official["url"]
+        if official["product"]:
+            it.name = official["product"] if not it.name else it.name
+    return estimate
+
+
 def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
     """Decide each item's numbers and say where they came from.
 
@@ -95,7 +136,7 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
             "kcal": round(it.kcal, 0), "protein": round(it.protein, 1),
             "carbs": round(it.carbs, 1), "fat": round(it.fat, 1),
             "source": "label" if kind == "label" else ("brand" if it.published else "model"),
-            "matched": None,
+            "matched": None, "url": it.url,
         }
         saved = food_items.match(user_id, it.name) if user_id and kind != "label" else None
         if saved and it.grams > 0:
@@ -121,4 +162,7 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
 
 def estimate(text: str, photo: bytes | None = None, content_type: str = "image/jpeg", kind: str = "meal",
              user_id: str | None = None) -> dict:
-    return check(ask_model(text, photo, content_type, kind), kind, user_id)
+    est = ask_model(text, photo, content_type, kind)
+    if kind != "label":
+        est = find_brands(est, user_id)
+    return check(est, kind, user_id)

@@ -256,6 +256,7 @@ export default function Food() {
                     ))}
                   </div>
                   {i.matched && i.source !== "tfnd" && i.source !== "saved" && <small className="matchnote">{i.matched}</small>}
+                  {i.url && <a className="matchnote" href={i.url} target="_blank" rel="noreferrer">{t("sourceLink")}</a>}
                 </li>
               ))}
             </ul>

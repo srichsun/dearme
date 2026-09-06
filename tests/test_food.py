@@ -110,6 +110,7 @@ def signed_in(sqlite_db, monkeypatch):
             )
 
     monkeypatch.setattr(food_estimate, "_estimator", lambda vision: Fake())
+    monkeypatch.setattr(food_estimate.brand_lookup, "lookup", lambda p: None)
     monkeypatch.setattr(blobs, "upload", lambda prefix, data, ct, ext=".jpg": ("food/x.jpg", "https://bucket/food/x.jpg"))
     yield
     app.dependency_overrides.pop(auth.current_user_uid, None)
