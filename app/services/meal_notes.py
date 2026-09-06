@@ -10,29 +10,35 @@ Every query filters on user_id as well as id, like the meals.
 from sqlalchemy import select
 
 from app.core import db
-from app.models import MealNote
+from app.models import NOTE_KINDS, MealNote
 
 
-def list_notes(user_id: str) -> list[MealNote]:
-    """One person's notes, newest first."""
+class NoteError(ValueError):
+    pass
+
+
+def list_notes(user_id: str, kind: str | None = None) -> list[MealNote]:
+    """One person's notes, newest first; one book, or all of them."""
     if not user_id:
         return []
     with db.get_session() as s:
-        stmt = (
-            select(MealNote)
-            .where(MealNote.user_id == user_id)
-            .order_by(MealNote.created_at.desc(), MealNote.id.desc())
-        )
+        stmt = select(MealNote).where(MealNote.user_id == user_id)
+        if kind:
+            stmt = stmt.where(MealNote.kind == kind)
+        stmt = stmt.order_by(MealNote.created_at.desc(), MealNote.id.desc())
         return list(s.scalars(stmt))
 
 
-def add_note(user_id: str, text: str) -> MealNote | None:
-    """Keep a note. Blank input is ignored rather than stored."""
+def add_note(user_id: str, text: str, kind: str = "reflect") -> MealNote | None:
+    """Keep a note in one of the books. Blank input is ignored rather than
+    stored; an unknown book is an error."""
     text = (text or "").strip()
     if not text:
         return None
+    if kind not in NOTE_KINDS:
+        raise NoteError(f"Unknown kind {kind!r}")
     with db.get_session() as s:
-        note = MealNote(user_id=user_id, text=text)
+        note = MealNote(user_id=user_id, text=text, kind=kind)
         s.add(note)
         s.commit()
         return note

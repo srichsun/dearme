@@ -728,3 +728,14 @@ body.meals-body { background: #0d0e10; }
 .splashhint { margin: 1rem 0 0; color: #6c717a; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.68rem; letter-spacing: 0.14em; }
 @keyframes splashin { from { opacity: 0; } to { opacity: 1; } }
 @keyframes splashrise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* --- the three books ------------------------------------------------------- */
+
+.chips.books { margin: 0 0 0.4rem; }
+.chip.sad.on { background: #8aa4c8; border-color: #8aa4c8; color: #0d0e10; }
+.chip.grateful.on { background: #ffb340; border-color: #ffb340; color: #0d0e10; }
+.notecard.sad { border-left: 3px solid #8aa4c8; }
+.notecard.grateful { border-left: 3px solid #ffb340; }
+.tag.book.sad { border-color: #8aa4c8; color: #8aa4c8; }
+.tag.book.grateful { border-color: #ffb340; color: #ffb340; }
+.notecard .cardactions .notedate { margin-right: auto; margin-left: 0.4rem; }

@@ -54,7 +54,7 @@ def _near(value: str | None) -> tuple[float, float] | None:
 
 
 def _note(n: MealNote) -> dict:
-    return {"id": n.id, "text": n.text, "created_at": n.created_at.isoformat()}
+    return {"id": n.id, "text": n.text, "kind": n.kind, "created_at": n.created_at.isoformat()}
 
 
 # --- notes ---
@@ -64,13 +64,16 @@ def _note(n: MealNote) -> dict:
 
 
 @router.get("/notes")
-def list_notes(uid: CurrentUid):
-    return {"notes": [_note(n) for n in meal_notes.list_notes(uid)]}
+def list_notes(uid: CurrentUid, kind: str | None = Query(default=None)):
+    return {"notes": [_note(n) for n in meal_notes.list_notes(uid, kind)]}
 
 
 @router.post("/notes", status_code=201)
 def add_note(req: NoteWrite, uid: CurrentUid):
-    note = meal_notes.add_note(uid, req.text)
+    try:
+        note = meal_notes.add_note(uid, req.text, req.kind)
+    except meal_notes.NoteError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     if note is None:
         raise HTTPException(status_code=422, detail="A note can't be empty")
     return _note(note)

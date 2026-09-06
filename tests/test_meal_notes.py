@@ -48,6 +48,20 @@ def test_deleting_removes_it(sqlite_db):
     assert meal_notes.list_notes("u1") == []
 
 
+def test_three_books_and_listing_one_of_them(sqlite_db):
+    import pytest
+
+    meal_notes.add_note("u1", "今天很累", "sad")
+    meal_notes.add_note("u1", "謝謝陽光", "grateful")
+    meal_notes.add_note("u1", "練完很餓")  # reflect by default
+
+    assert [n.kind for n in meal_notes.list_notes("u1")] == ["reflect", "grateful", "sad"]
+    assert [n.text for n in meal_notes.list_notes("u1", "sad")] == ["今天很累"]
+    assert [n.text for n in meal_notes.list_notes("u1", "grateful")] == ["謝謝陽光"]
+    with pytest.raises(meal_notes.NoteError):
+        meal_notes.add_note("u1", "x", "angry")
+
+
 # --- one account must never reach another's notes ---
 
 def test_listing_is_scoped_to_one_person(sqlite_db):

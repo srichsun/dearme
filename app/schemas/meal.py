@@ -38,6 +38,7 @@ class MealWrite(BaseModel):
 
 class NoteWrite(BaseModel):
     text: str
+    kind: str = "reflect"
 
 
 class LinkRequest(BaseModel):

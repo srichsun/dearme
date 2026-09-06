@@ -189,6 +189,13 @@ export const STRINGS = {
   star: { zh: "星", en: "stars" },
   // reflections
   reflectTitle: { zh: "反思", en: "Reflect" },
+  kindAll: { zh: "全部", en: "All" },
+  kindReflect: { zh: "反思", en: "Reflection" },
+  kindSad: { zh: "悲傷", en: "Sadness" },
+  kindGrateful: { zh: "感激", en: "Gratitude" },
+  whichBook: { zh: "記進哪一本？", en: "Which book?" },
+  sadPh: { zh: "什麼讓你難過、失落、委屈…寫下來，不用整理。", en: "What hurt, what you lost, what felt unfair… just write it." },
+  gratefulPh: { zh: "今天感謝什麼？一個人、一件小事都算。", en: "What are you grateful for today? A person, a small thing." },
   reflectLede: { zh: "飲食、訓練、睡眠、情緒——任何跟能量有關的發現，講一句或打一句。之後整理成你的 pattern。", en: "Food, training, sleep, mood — anything you noticed about your energy, said or typed. Later it becomes your patterns." },
   reflectPh: { zh: "例如：早上不想吃燕麥高蛋白，因為不香不油／練腿隔天睡得特別沉", en: "e.g. I don't want oats in the morning — not fragrant, not oily / slept deep the day after leg day" },
   keep: { zh: "記下來", en: "Keep it" },

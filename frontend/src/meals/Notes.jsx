@@ -9,9 +9,17 @@ import { useLang } from "./i18n";
 // mood — in your own words. Spoken or typed, the words land in the box first:
 // transcription mis-hears, and these lines are the raw material for patterns
 // later, so they get a look before saving.
+const KINDS = [
+  ["reflect", "kindReflect"],
+  ["sad", "kindSad"],
+  ["grateful", "kindGrateful"],
+];
+
 export default function Notes() {
   const { t } = useLang();
   const [notes, setNotes] = useState(null);
+  const [kind, setKind] = useState("reflect"); // the book a new line goes into
+  const [showing, setShowing] = useState("all"); // which book is listed
   const [draft, setDraft] = useState("");
   const [listening, setListening] = useState(false);
   const [confirming, setConfirming] = useState(null);
@@ -41,7 +49,7 @@ export default function Notes() {
     if (!text || saving) return;
     setSaving(true);
     setSaveNote(null);
-    const { ok, data } = await postJSON("/api/meals/notes", { text });
+    const { ok, data } = await postJSON("/api/meals/notes", { text, kind });
     setSaving(false);
     if (!ok) {
       setSaveNote("failed");
@@ -66,12 +74,20 @@ export default function Notes() {
       <div className="panel">
         <h2 className="display">{t("reflectTitle")}</h2>
         <p className="note">{t("reflectLede")}</p>
+        <p className="qnum" style={{ margin: "0.2rem 0 0.3rem" }}>{t("whichBook")}</p>
+        <div className="chips books">
+          {KINDS.map(([code, label]) => (
+            <button type="button" key={code} className={"chip " + code + (kind === code ? " on" : "")} onClick={() => setKind(code)}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
         <div className="writer">
           <textarea
             rows={3}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={t("reflectPh")}
+            placeholder={kind === "sad" ? t("sadPh") : kind === "grateful" ? t("gratefulPh") : t("reflectPh")}
           />
           <button
             type="button"
@@ -90,16 +106,24 @@ export default function Notes() {
         </button>
       </div>
 
+      <div className="viewswitch">
+        {[["all", "kindAll"], ...KINDS].map(([code, label]) => (
+          <button type="button" key={code} className={showing === code ? "on" : ""} onClick={() => setShowing(code)}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
       {notes === null ? (
         <p className="hint centred">{t("loading")}</p>
-      ) : notes.length === 0 ? (
+      ) : notes.filter((n) => showing === "all" || n.kind === showing).length === 0 ? (
         <p className="hint centred">{t("noReflect")}</p>
       ) : (
         <ul className="meallist">
-          {notes.map((n) => (
-            <li className="panel notecard" key={n.id}>
+          {notes.filter((n) => showing === "all" || n.kind === showing).map((n) => (
+            <li className={"panel notecard " + (n.kind || "reflect")} key={n.id}>
               <p className="notetext">{n.text}</p>
               <div className="cardactions">
+                <span className={"tag book " + (n.kind || "reflect")}>{t(KINDS.find(([c]) => c === (n.kind || "reflect"))[1])}</span>
                 <span className="notedate">{localDate(n.created_at)}</span>
                 {confirming === n.id ? (
                   <>

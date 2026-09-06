@@ -212,6 +212,14 @@ def test_adding_and_listing_notes(sqlite_db):
     ]
 
 
+def test_notes_carry_a_kind_and_can_be_listed_by_it(sqlite_db):
+    assert client.post("/api/meals/notes", json={"text": "謝謝", "kind": "grateful"}).json()["kind"] == "grateful"
+    assert client.post("/api/meals/notes", json={"text": "累", "kind": "sad"}).status_code == 201
+    assert client.post("/api/meals/notes", json={"text": "x", "kind": "angry"}).status_code == 422
+    assert [n["kind"] for n in client.get("/api/meals/notes", params={"kind": "sad"}).json()["notes"]] == ["sad"]
+    assert len(client.get("/api/meals/notes").json()["notes"]) == 2
+
+
 def test_a_blank_note_answers_422(sqlite_db):
     assert client.post("/api/meals/notes", json={"text": "   "}).status_code == 422
     assert meal_notes.list_notes(UID) == []
