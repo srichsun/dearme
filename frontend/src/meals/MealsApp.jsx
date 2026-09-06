@@ -7,6 +7,7 @@ import { LangProvider, useLangState } from "./i18n";
 import AddChooser from "./AddChooser";
 import Food from "./Food";
 import GoDialog from "./GoDialog";
+import GoalSplash from "./GoalSplash";
 import ShopFromLink from "./ShopFromLink";
 import MealList from "./MealList";
 import Notes from "./Notes";
@@ -29,6 +30,7 @@ export default function MealsApp() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [screen, setScreen] = useState("today");
+  const [splashed, setSplashed] = useState(false);
   const [editing, setEditing] = useState(null); // null | "new" | a meal
   const tabSource = screen === "recipes" ? "home_cooked" : "eat_out";
   const [adding, setAdding] = useState(null); // null | "choose" | "shop"
@@ -87,6 +89,7 @@ export default function MealsApp() {
 
   return (
     <LangProvider value={langState}>
+    {!splashed && <GoalSplash onDone={() => setSplashed(true)} />}
     <div className="app meals">
       {stale && (
         <button type="button" className="updatebar" onClick={() => window.location.reload()}>

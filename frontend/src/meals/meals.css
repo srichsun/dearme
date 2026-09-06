@@ -689,3 +689,38 @@ body.meals-body { background: #0d0e10; }
 .matchnote { color: var(--ink-faint); font-size: 0.72rem; }
 .src.brand { border-color: var(--clay); color: var(--clay); }
 .src.saved { border-color: #8aa4c8; color: #8aa4c8; }
+
+/* --- the opening: remember your goal ---------------------------------------- */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.2rem;
+  padding: 2rem;
+  background: #0d0e10;
+  color: #e9e7e2;
+  text-align: center;
+  cursor: pointer;
+  animation: splashin 0.5s ease both;
+  transition: opacity 0.45s ease;
+}
+.splash.leaving { opacity: 0; pointer-events: none; }
+.splasheyebrow { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.78rem; letter-spacing: 0.32em; color: #ffb340; }
+.splashgoal {
+  margin: 0;
+  max-width: 22ch;
+  font-size: clamp(1.7rem, 7vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: pre-wrap;
+  animation: splashrise 0.8s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.splashgoal.empty { color: #6c717a; font-weight: 500; font-size: 1.1rem; }
+.splashhint { margin: 1rem 0 0; color: #6c717a; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.68rem; letter-spacing: 0.14em; }
+@keyframes splashin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splashrise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
