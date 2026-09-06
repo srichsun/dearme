@@ -12,7 +12,7 @@ from app.models.food import FoodItem, FoodLog, NutritionTarget
 from app.models.mantra import Mantra
 from app.models.meal import CATEGORIES as MEAL_CATEGORIES
 from app.models.meal import METHODS, PROTEINS, SEASONS, SOURCES, Meal
-from app.models.meal_note import MealNote
+from app.models.meal_note import NOTE_KINDS, MealNote
 from app.models.profile import Profile
 from app.models.question import Question
 from app.models.shopping import SECTIONS, ShoppingItem
@@ -38,6 +38,7 @@ __all__ = [
     "Mantra",
     "Meal",
     "MealNote",
+    "NOTE_KINDS",
     "MEAL_CATEGORIES",
     "METHODS",
     "PROTEINS",

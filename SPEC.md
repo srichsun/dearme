@@ -147,6 +147,9 @@
 - `shopping_items`（user_id / section / text / done / position）。買到打勾（持續，不歸零）；「清掉已買」一次刪掉打勾的。
 - API（prefix `/api/shopping`）：`GET /` → `{items:[{id,section,text,done}]}` 依區塊、位置排；`POST /` `{section,text}`；`PATCH /{id}` `{text?, done?}`；`DELETE /{id}`；`POST /clear-done`。未知區塊 422，別人的 404。
 
+### 反思分三本（2026-09-06 加）
+- `meal_notes.kind`：`reflect`（預設）／`sad` 悲傷／`grateful` 感激。同一個輸入框，先點是哪一本再記；上面可切換全部／反思／悲傷／感激。API：`POST /api/meals/notes {text, kind}`、`GET /api/meals/notes?kind=`。未知 kind → 422。
+
 ### 飲食紀錄（2026-09-05 開工）
 - 第六個切換「飲食」。輸入越接近「講一句」越好；算的事交給模型＋衛福部資料庫。
 - **四種輸入同一條路**：講話（現有 /transcribe）／打字／食物照／營養標示照（拍或從圖庫選）。→ `POST /api/food/estimate`（multipart：`text`、可選 `photo`、`kind=meal|label`）→ 視覺模型拆項目＋估克數（structured output；照片用 CHAT_MODEL，純文字用 worker）→ 每項決定來源。回 `{items, totals, note, source, photo_url}`，**不存**。
