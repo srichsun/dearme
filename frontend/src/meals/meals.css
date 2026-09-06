@@ -643,9 +643,13 @@ body.meals-body { background: #0d0e10; }
 .bar .remain { font-family: var(--mono); font-size: 0.7rem; color: var(--ink-faint); letter-spacing: 0.06em; }
 .bar .remain.over { color: var(--clay); }
 .targets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.4rem; }
-.targets label { display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-faint); }
-.targets input { border: 1px solid var(--edge-strong); border-radius: 4px; background: var(--well); color: var(--ink); padding: 0.45rem 0.6rem; font-family: var(--mono); }
-.targets .primary { grid-column: 1 / -1; }
+/* min-width: 0 on both the cell and the input — a number input's default
+   width is wider than half a phone, and a grid cell won't shrink it otherwise. */
+.targets label { display: grid; gap: 0.2rem; min-width: 0; font-size: 0.78rem; color: var(--ink-faint); }
+.targets input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--edge-strong); border-radius: 4px; background: var(--well); color: var(--ink); padding: 0.45rem 0.6rem; font-family: var(--mono); }
+.targets .primary { grid-column: 1 / -1; width: 100%; }
+.esttotals .estnum, .itemnums label { min-width: 0; }
+.itemnums input, .estnum input { box-sizing: border-box; min-width: 0; }
 .photorow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.6rem; }
 .photorow .ghost { padding: 0.4rem 0.7rem; font-size: 0.78rem; }
 .photopick { display: inline-flex; align-items: center; gap: 0.2rem; }
