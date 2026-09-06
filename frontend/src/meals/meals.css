@@ -739,3 +739,21 @@ body.meals-body { background: #0d0e10; }
 .tag.book.sad { border-color: #8aa4c8; color: #8aa4c8; }
 .tag.book.grateful { border-color: #ffb340; color: #ffb340; }
 .notecard .cardactions .notedate { margin-right: auto; margin-left: 0.4rem; }
+
+/* --- gratitude vs sadness ---------------------------------------------------- */
+
+.balance { border-color: var(--edge-strong); }
+.balancenums { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 0.2rem; }
+.balancenums span { display: grid; gap: 0; }
+.balancenums b { font-family: var(--mono); font-size: 2.4rem; line-height: 1; font-weight: 700; }
+.balancenums small { font-size: 0.72rem; letter-spacing: 0.12em; color: var(--ink-faint); }
+.balancenums .grateful b { color: #ffb340; }
+.balancenums .sad { text-align: right; }
+.balancenums .sad b { color: #8aa4c8; }
+.balancebar { display: flex; height: 14px; margin-top: 0.6rem; border-radius: 4px; overflow: hidden; background: var(--edge); gap: 2px; }
+.balancebar i { display: block; height: 100%; transition: width 0.4s ease; }
+.balancebar .grateful { background: #ffb340; }
+.balancebar .sad { background: #8aa4c8; }
+.balanceline { margin: 0.5rem 0 0; font-size: 0.85rem; }
+.balanceline.up { color: #ffb340; }
+.balanceline.down { color: #8aa4c8; }

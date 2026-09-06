@@ -381,3 +381,14 @@ export function emptyFor(source) {
 export function isMapsLink(text) {
   return /maps\.app\.goo\.gl|google\.[a-z.]+\/maps|maps\.google\./i.test(text || "");
 }
+
+// How the two books compare: counts, and each side's share of the bar.
+// A side with nothing still gets a sliver so the empty book is visible.
+export function bookBalance(notes, sinceIso) {
+  const rows = (notes || []).filter((n) => !sinceIso || (n.created_at || "") >= sinceIso);
+  const grateful = rows.filter((n) => n.kind === "grateful").length;
+  const sad = rows.filter((n) => n.kind === "sad").length;
+  const total = grateful + sad;
+  const share = (x) => (total === 0 ? 0.5 : Math.max(0.06, Math.min(0.94, x / total)));
+  return { grateful, sad, total, gratefulShare: share(grateful), sadShare: share(sad) };
+}

@@ -3,6 +3,7 @@ import {
   EMPTY,
   NO_PLACE,
   appendSpoken,
+  bookBalance,
   clampStep,
   dollars,
   emptyFor,
@@ -381,5 +382,31 @@ describe("isMapsLink", () => {
     expect(isMapsLink("https://maps.google.com/?q=x")).toBe(true);
     expect(isMapsLink("石二鍋 後山埤")).toBe(false);
     expect(isMapsLink("")).toBe(false);
+  });
+});
+
+describe("bookBalance", () => {
+  const notes = [
+    { kind: "grateful", created_at: "2026-09-06T01:00:00+00:00" },
+    { kind: "grateful", created_at: "2026-08-01T01:00:00+00:00" },
+    { kind: "sad", created_at: "2026-09-05T01:00:00+00:00" },
+    { kind: "reflect", created_at: "2026-09-05T01:00:00+00:00" },
+  ];
+
+  it("counts the two books and shares the bar", () => {
+    const b = bookBalance(notes);
+    expect([b.grateful, b.sad, b.total]).toEqual([2, 1, 3]);
+    expect(b.gratefulShare).toBeCloseTo(2 / 3);
+    expect(b.sadShare).toBeCloseTo(1 / 3);
+  });
+
+  it("can look at recent lines only", () => {
+    const b = bookBalance(notes, "2026-09-01");
+    expect([b.grateful, b.sad]).toEqual([1, 1]);
+  });
+
+  it("keeps an empty side visible and splits nothing evenly", () => {
+    expect(bookBalance([{ kind: "grateful", created_at: "x" }]).sadShare).toBe(0.06);
+    expect(bookBalance([]).gratefulShare).toBe(0.5);
   });
 });

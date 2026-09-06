@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
 import { transcribe, useRecorder } from "../speech";
-import { localDate } from "./flow";
+import { bookBalance, localDate } from "./flow";
 import { useLang } from "./i18n";
 
 // Reflections: what you noticed about your energy — food, training, sleep,
@@ -20,6 +20,7 @@ export default function Notes() {
   const [notes, setNotes] = useState(null);
   const [kind, setKind] = useState("reflect"); // the book a new line goes into
   const [showing, setShowing] = useState("all"); // which book is listed
+  const [range, setRange] = useState("30"); // the balance: last 30 days or all
   const [draft, setDraft] = useState("");
   const [listening, setListening] = useState(false);
   const [confirming, setConfirming] = useState(null);
@@ -105,6 +106,40 @@ export default function Notes() {
           {saving ? t("keeping") : t("keep")}
         </button>
       </div>
+
+      {notes && (() => {
+        const since = range === "30" ? new Date(Date.now() - 30 * 86400000).toISOString() : null;
+        const b = bookBalance(notes, since);
+        const diff = b.grateful - b.sad;
+        return (
+          <div className="panel balance">
+            <div className="listhead">
+              <p className="qnum">{t("balance")}</p>
+              <span className="viewswitch" style={{ margin: 0 }}>
+                <button type="button" className={range === "30" ? "on" : ""} onClick={() => setRange("30")}>{t("last30")}</button>
+                <button type="button" className={range === "all" ? "on" : ""} onClick={() => setRange("all")}>{t("allTime")}</button>
+              </span>
+            </div>
+            <div className="balancenums">
+              <span className="grateful"><b>{b.grateful}</b><small>{t("kindGrateful")}</small></span>
+              <span className="sad"><b>{b.sad}</b><small>{t("kindSad")}</small></span>
+            </div>
+            <div className="balancebar">
+              <i className="grateful" style={{ width: `${b.gratefulShare * 100}%` }} />
+              <i className="sad" style={{ width: `${b.sadShare * 100}%` }} />
+            </div>
+            <p className={"hint balanceline" + (diff > 0 ? " up" : diff < 0 ? " down" : "")}>
+              {b.total === 0
+                ? t("balanceNone")
+                : diff > 0
+                  ? t("balanceMore").replace("{n}", diff)
+                  : diff < 0
+                    ? t("balanceLess").replace("{n}", -diff)
+                    : t("balanceEven")}
+            </p>
+          </div>
+        );
+      })()}
 
       <div className="viewswitch">
         {[["all", "kindAll"], ...KINDS].map(([code, label]) => (
