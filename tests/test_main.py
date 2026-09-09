@@ -147,3 +147,13 @@ def test_html_is_always_rechecked_and_assets_kept(tmp_path, monkeypatch, sqlite_
     assert "cache-control" not in api.headers
     for path in ("/api/today", "/api/meals/kinds", "/api/no-such-thing"):
         assert client.get(path).headers["cache-control"] == "no-store", path
+
+
+def test_the_pool_pings_before_use():
+    """A pooled connection can be dead after Cloud SQL's idle timeout; the
+    engine must check before handing one out, or the first request after a
+    quiet spell fails."""
+    from app.core import db
+
+    assert db.engine.pool._pre_ping is True
+    assert db.engine.pool._recycle == 1800

@@ -1,4 +1,5 @@
 """The food log: estimate, save, the day, targets, the report."""
+import logging
 from datetime import date
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
@@ -9,6 +10,7 @@ from app.schemas.food import LogPatch, LogWrite, TargetsWrite
 from app.services import blobs, food, food_estimate, food_items
 from app.services.food import FoodError
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/food", tags=["food"])
 MAX_PHOTO = 6 * 1024 * 1024
 
@@ -50,6 +52,7 @@ async def estimate(
     try:
         result = food_estimate.estimate(text, data, photo.content_type if photo else "image/jpeg", kind, uid)
     except Exception:  # noqa: BLE001 — the model is the one thing here that fails in the wild
+        log.exception("Food estimate failed")  # the real reason, in the logs, not a bare 502
         raise HTTPException(status_code=502, detail="Could not estimate this one; try again or type the numbers")
     photo_url = None
     if data:

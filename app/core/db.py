@@ -12,7 +12,11 @@ from alembic import command
 from alembic.config import Config
 from app.core import config
 
-engine = create_engine(config.DATABASE_URL)
+# Cloud SQL closes connections that sit idle; without pre_ping the pool hands
+# a dead one to the first request after a quiet spell and it fails with
+# "server closed the connection unexpectedly". Ping first, and recycle
+# anything older than half an hour before it can go stale.
+engine = create_engine(config.DATABASE_URL, pool_pre_ping=True, pool_recycle=1800)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 # app/core/db.py -> the project root, where alembic.ini and migrations/ live.
