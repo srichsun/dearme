@@ -74,7 +74,14 @@ export default function Food() {
     const res = await authFetch("/api/food/estimate", { method: "POST", body: form });
     setBusy(false);
     if (!res.ok) {
-      setError(t("estimateFailed"));
+      // The server says why in `detail`; show that, not a generic line.
+      let why = "";
+      try {
+        why = (await res.json()).detail || "";
+      } catch {
+        /* no body */
+      }
+      setError(why ? `${t("estimateFailed")} — ${why}` : `${t("estimateFailed")} (HTTP ${res.status})`);
       return;
     }
     setEst(await res.json());

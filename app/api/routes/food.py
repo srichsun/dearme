@@ -12,6 +12,23 @@ from app.services.food import FoodError
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/food", tags=["food"])
+
+
+def explain(exc: Exception) -> str:
+    """One plain line about why the estimate failed, for the screen.
+
+    The one that actually happened — the OpenAI account out of credit — is
+    named outright; anything else gets its class and the first line of its
+    message, trimmed, so the person can read it back to whoever fixes it."""
+    text = str(exc)
+    if "insufficient_quota" in text or "credit_balance_exhausted" in text or "no credits" in text.lower():
+        return "OpenAI 額度用完了（credit_balance_exhausted）。到 platform.openai.com 的 Billing 儲值後再試。"
+    if "rate_limit" in text or "429" in text:
+        return "OpenAI 暫時限流（429），等一分鐘再試。"
+    if "timed out" in text.lower() or "timeout" in text.lower():
+        return "模型回應逾時，再試一次；照片大的話先縮小。"
+    first = text.splitlines()[0] if text else ""
+    return f"{exc.__class__.__name__}: {first[:160]}" if first else exc.__class__.__name__
 MAX_PHOTO = 6 * 1024 * 1024
 
 
@@ -51,9 +68,9 @@ async def estimate(
         raise HTTPException(status_code=422, detail="Only image files")
     try:
         result = food_estimate.estimate(text, data, photo.content_type if photo else "image/jpeg", kind, uid)
-    except Exception:  # noqa: BLE001 — the model is the one thing here that fails in the wild
-        log.exception("Food estimate failed")  # the real reason, in the logs, not a bare 502
-        raise HTTPException(status_code=502, detail="Could not estimate this one; try again or type the numbers")
+    except Exception as e:  # noqa: BLE001 — the model is the one thing here that fails in the wild
+        log.exception("Food estimate failed")  # the whole traceback, in the logs
+        raise HTTPException(status_code=502, detail=explain(e))  # the one line, on the screen
     photo_url = None
     if data:
         try:

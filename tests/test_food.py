@@ -164,3 +164,19 @@ def test_targets_routes(signed_in):
 
 def test_food_needs_a_sign_in(sqlite_db):
     assert client.get("/api/food").status_code == 401
+
+
+def test_the_reason_reaches_the_screen(signed_in, monkeypatch):
+    from app.api.routes import food as route
+
+    class Boom:
+        def invoke(self, msgs):
+            raise RuntimeError("Error code: 429 - {'error': {'code': 'credit_balance_exhausted'}}")
+
+    monkeypatch.setattr(food_estimate, "_estimator", lambda vision: Boom())
+    resp = client.post("/api/food/estimate", data={"text": "黑咖啡", "kind": "meal"})
+    assert resp.status_code == 502
+    assert "額度用完" in resp.json()["detail"]
+
+    assert route.explain(TimeoutError("Request timed out")).startswith("模型回應逾時")
+    assert route.explain(ValueError("something odd\nmore")) == "ValueError: something odd"
