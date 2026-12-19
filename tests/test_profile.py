@@ -232,6 +232,7 @@ def test_the_allowance_refills_on_a_new_day(write_days, monkeypatch):
     _fake_model(monkeypatch, _written())
     profile.refresh_profile(U)
 
-    monkeypatch.setattr(profile.clock, "today", lambda: date.today() + timedelta(days=1))
+    tomorrow = profile.clock.today() + timedelta(days=1)  # Taiwan's tomorrow, not the machine's
+    monkeypatch.setattr(profile.clock, "today", lambda: tomorrow)
 
     assert profile.readings_left(U) == budget.READINGS_PER_DAY
