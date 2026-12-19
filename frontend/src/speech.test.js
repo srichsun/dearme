@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { audioExtension, captionFrom } from "./speech";
+import { describe, expect, it, vi } from "vitest";
+
+// speech.js talks to the API, which starts Firebase; these tests need neither.
+vi.mock("./api", () => ({ authFetch: vi.fn() }));
+
+const { audioExtension, captionFrom } = await import("./speech");
 
 describe("captionFrom", () => {
   it("joins what was heard so far, final and in-progress", () => {
