@@ -724,12 +724,15 @@ body.meals-body { background: #0d0e10; }
   white-space: pre-wrap;
   animation: splashrise 0.8s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* A fashion-house wordmark: high-contrast Didone, capitals, wide spacing. */
 .splash .splashgoal {
-  font-family: "Cormorant Garamond", "Times New Roman", serif;
-  font-style: italic;
-  font-weight: 500;
-  font-size: clamp(3rem, 14vw, 5rem);
-  letter-spacing: 0.01em;
+  font-family: "Bodoni Moda", Didot, "Bodoni 72", serif;
+  font-weight: 400;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  text-transform: uppercase;
+  letter-spacing: 0.4em;
+  margin-right: -0.4em; /* the last letter's spacing would push it off centre */
+  max-width: none;
 }
 .splashgoal.empty { color: #6c717a; font-weight: 500; font-size: 1.1rem; }
 .splashhint { margin: 1rem 0 0; color: #6c717a; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.68rem; letter-spacing: 0.14em; }
