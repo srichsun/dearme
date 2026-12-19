@@ -201,3 +201,46 @@ export async function transcribe(blob) {
   if (!res.ok) throw new Error("transcription failed");
   return ((await res.json()).text || "").trim();
 }
+
+// Everything heard so far, final and in-progress, as one line.
+export function captionFrom(results) {
+  return Array.from(results || [], (r) => r[0]?.transcript || "").join("");
+}
+
+// Live captions while recording: the browser's own speech recognition, shown
+// as words arrive. Only a preview — the recording still goes to the
+// transcriber, whose text is what lands in the box. Where the browser has no
+// recognition, `supported` is false and nothing is shown.
+export function useLiveCaption(lang = "zh-TW") {
+  const recRef = useRef(null);
+  const [caption, setCaption] = useState("");
+  const Recognition = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  function start() {
+    if (!Recognition || recRef.current) return;
+    const rec = new Recognition();
+    rec.lang = lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (e) => setCaption(captionFrom(e.results));
+    rec.onerror = () => {}; // a preview failing is not worth a message
+    rec.onend = () => {
+      recRef.current = null;
+    };
+    recRef.current = rec;
+    setCaption("");
+    try {
+      rec.start();
+    } catch {
+      recRef.current = null;
+    }
+  }
+
+  function stop() {
+    recRef.current?.stop();
+    recRef.current = null;
+    setCaption("");
+  }
+
+  return { caption, start, stop, supported: Boolean(Recognition) };
+}

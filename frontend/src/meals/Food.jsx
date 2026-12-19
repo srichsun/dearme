@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
-import { transcribe, useRecorder } from "../speech";
+import { transcribe, useLiveCaption, useRecorder } from "../speech";
 import FoodReport from "./FoodReport";
 import { NUTRIENTS, SLOTS, bySlot, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
 import { appendSpoken } from "./flow";
@@ -21,7 +21,8 @@ const SOURCE_KEY = { tfnd: "fromTable", model: "fromModel", label: "fromLabel", 
 // The food log. Say it, type it, or shoot it; the numbers come back in a
 // few seconds, get nudged if they look off, and land on the day's bars.
 export default function Food() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const live = useLiveCaption(lang === "en" ? "en-US" : "zh-TW");
   const sourceLabel = (source) => t(SOURCE_KEY[source] || "fromModel");
   const [day, setDay] = useState(null); // {day, logs, totals, targets}
   const [text, setText] = useState("");
@@ -47,6 +48,7 @@ export default function Food() {
   }, []);
 
   const recorder = useRecorder(async (blob) => {
+    live.stop();
     setListening(true);
     try {
       const heard = await transcribe(blob);
@@ -177,12 +179,16 @@ export default function Food() {
           <button
             type="button"
             className={"mic" + (recorder.recording ? " on" : "")}
-            onClick={recorder.toggle}
+            onClick={() => {
+              if (!recorder.recording) live.start();
+              recorder.toggle();
+            }}
             aria-label={recorder.recording ? t("stop") : t("speak")}
           >
             {recorder.recording ? <StopIcon /> : <MicIcon />}
           </button>
         </div>
+        {recorder.recording && live.caption && <p className="livecaption">{live.caption}</p>}
         {listening && <p className="hint">{t("listening")}</p>}
         <div className="photorow">
           <button type="button" className="ghost" onClick={() => mealPhotoRef.current?.click()}>📷 {t("photoMeal")}</button>
