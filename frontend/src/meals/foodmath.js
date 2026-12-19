@@ -92,3 +92,10 @@ export function bySlot(logs) {
   for (const s of SLOTS) out[s].totals = sumItems(out[s].items);
   return out;
 }
+
+// "2026-12-20" moved by whole days, as a date string again.
+export function shiftDay(iso, days) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + days));
+  return t.toISOString().slice(0, 10);
+}

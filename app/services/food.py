@@ -16,6 +16,14 @@ class FoodError(ValueError):
     pass
 
 
+DAY_STARTS_AT = 4  # a midnight snack still belongs to the day it ends
+
+
+def today(when: datetime | None = None) -> date:
+    """The food day: Taiwan time, but it turns over at 4 a.m., not midnight."""
+    return ((when or datetime.now(clock.TZ)).astimezone(clock.TZ) - timedelta(hours=DAY_STARTS_AT)).date()
+
+
 def slot_at(when: datetime | None = None) -> str:
     """The meal a time of day suggests, in Taiwan time."""
     hour = (when or datetime.now(clock.TZ)).astimezone(clock.TZ).hour
@@ -68,7 +76,7 @@ def add_log(user_id: str, *, text: str, kcal, protein, carbs, fat, kind="meal", 
     numbers = _numbers({"kcal": kcal, "protein": protein, "carbs": carbs, "fat": fat})
     with db.get_session() as s:
         log = FoodLog(
-            user_id=user_id, day=day or clock.today(), text=text, kind=kind, source=source, slot=slot or slot_at(),
+            user_id=user_id, day=day or today(), text=text, kind=kind, source=source, slot=slot or slot_at(),
             items=json.dumps(items or [], ensure_ascii=False), photo_url=photo_url, meal_id=meal_id,
             **numbers,
         )
@@ -249,7 +257,7 @@ def report(user_id: str, days: int) -> dict:
     day with nothing logged), the average over logged days, and how many
     days landed within ±10% of the kcal target."""
     days = max(1, min(days, 90))
-    end = clock.today()
+    end = today()
     start = end - timedelta(days=days - 1)
     with db.get_session() as s:
         rows = s.scalars(

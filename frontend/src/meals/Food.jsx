@@ -3,7 +3,7 @@ import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
 import { transcribe, useLiveCaption, useRecorder } from "../speech";
 import FoodReport from "./FoodReport";
-import { NUTRIENTS, SLOTS, bySlot, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
+import { NUTRIENTS, SLOTS, bySlot, shiftDay, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
 import { appendSpoken } from "./flow";
 import { useLang } from "./i18n";
 
@@ -38,13 +38,32 @@ export default function Food() {
   const [myFoods, setMyFoods] = useState(null); // null = closed
   const mealPhotoRef = useRef(null);
 
-  async function load() {
-    const d = await getJSON("/api/food");
-    if (d) setDay(d);
+  // null = today (the server's food day); otherwise an earlier "YYYY-MM-DD".
+  const [viewDay, setViewDay] = useState(null);
+  const [today, setToday] = useState(null);
+
+  async function load(d = viewDay) {
+    const res = await getJSON(d ? `/api/food?day=${d}` : "/api/food");
+    if (!res) return;
+    setDay(res);
+    if (!d) setToday(res.day);
   }
   useEffect(() => {
-    load();
-  }, []);
+    load(viewDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewDay]);
+  // Back in front after the day turned over: show the new, empty today.
+  useEffect(() => {
+    const again = () => document.visibilityState === "visible" && !viewDay && load(null);
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewDay]);
+
+  function goDay(days) {
+    const next = shiftDay(day?.day || today, days);
+    setViewDay(today && next >= today ? null : next);
+  }
 
   const recorder = useRecorder(async (blob) => {
     live.stop();
@@ -171,6 +190,15 @@ export default function Food() {
 
   return (
     <section className="screen">
+      {/* which day: today unless the person steps back */}
+      <div className="daynav">
+        <button type="button" className="clear" onClick={() => goDay(-1)} aria-label={t("prevDay")}>‹</button>
+        <span>{viewDay ? viewDay.slice(5).replace("-", "/") : t("today")}</span>
+        <button type="button" className="clear" onClick={() => goDay(1)} disabled={!viewDay} aria-label={t("nextDay")}>›</button>
+      </div>
+
+      {!viewDay && (
+      <>
       {/* input */}
       <div className="panel">
         <div className="writer">
@@ -283,10 +311,12 @@ export default function Food() {
         )}
       </div>
 
+      </>
+      )}
       {/* the day's bars */}
       <div className="panel">
         <div className="listhead">
-          <p className="qnum">{t("foodToday")}</p>
+          <p className="qnum">{viewDay ? t("intake") : t("foodToday")}</p>
           <span className="rowbtns">
             <button type="button" className="clear" onClick={() => setView("report")}>{t("report")}</button>
             <button type="button" className="clear" onClick={() => (myFoods ? setMyFoods(null) : openMyFoods())}>{t("myFoods")}</button>

@@ -12,7 +12,6 @@ from typing import Literal
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from app.core import clock
 from app.services import chat_model, food
 
 
@@ -59,7 +58,7 @@ def _foods(logs: list[dict]) -> list[dict]:
 def plan(user_id: str, text: str) -> list[dict] | None:
     """The changes this sentence asks for, described for the screen; None
     when it is new food (or nothing is logged today to correct)."""
-    foods = _foods(food.day_logs(user_id, clock.today()))
+    foods = _foods(food.day_logs(user_id, food.today()))
     if not foods or not (text or "").strip():
         return None
     lines = "\n".join(f"[{f['ref']}] {f['name']}" + (f" {f['grams']:g} g" if f["grams"] else "") + f" ({f['slot']})" for f in foods)

@@ -775,3 +775,7 @@ body.meals-body { background: #0d0e10; }
 .mealitems li > span { display: grid; }
 .mealitems li > span::before { content: "• "; }
 .foodlog .foodhead { display: flex; justify-content: space-between; align-items: baseline; }
+
+.daynav { display: flex; align-items: center; justify-content: center; gap: 0.8rem; margin: 0 0 0.6rem; font-size: 0.85rem; color: #9aa0a8; }
+.daynav button { font-size: 1.1rem; padding: 0 0.5rem; }
+.daynav button:disabled { opacity: 0.25; }

@@ -6,7 +6,6 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUid
-from app.core import clock
 from app.models.food import KINDS
 from app.schemas.food import EditsWrite, LogPatch, LogWrite, TargetsWrite
 from app.services import blobs, food, food_edit, food_estimate, food_items
@@ -36,7 +35,7 @@ def explain(exc: Exception) -> str:
 
 def _day(value: str | None) -> date:
     if not value:
-        return clock.today()
+        return food.today()
     try:
         return date.fromisoformat(value)
     except ValueError:

@@ -19,7 +19,7 @@ def test_add_list_totals_and_edit(sqlite_db):
     a = food.add_log("u1", **RICE, source="tfnd", items=[{"name": "白飯"}])
     b = food.add_log("u1", text="雞胸", kcal=250, protein=45, carbs=0, fat=5)
 
-    logs = food.day_logs("u1", clock.today())
+    logs = food.day_logs("u1", food.today())
     assert [x["text"] for x in logs] == ["一碗白飯", "雞胸"]
     assert food.totals(logs) == {"kcal": 530, "protein": 50, "carbs": 62, "fat": 5.5}
     assert a["items"] == [{"name": "白飯"}]
@@ -27,7 +27,7 @@ def test_add_list_totals_and_edit(sqlite_db):
     edited = food.update_log("u1", b["id"], kcal=300, text=" 雞胸 200g ")
     assert edited["kcal"] == 300 and edited["text"] == "雞胸 200g" and edited["protein"] == 45
     assert food.delete_log("u1", a["id"]) is True
-    assert len(food.day_logs("u1", clock.today())) == 1
+    assert len(food.day_logs("u1", food.today())) == 1
 
 
 def test_bad_input_is_refused(sqlite_db):
@@ -39,7 +39,7 @@ def test_bad_input_is_refused(sqlite_db):
         food.add_log("u1", **RICE, kind="snack")
     with pytest.raises(FoodError):
         food.add_log("u1", **RICE, source="guess")
-    assert food.day_logs("u1", clock.today()) == []
+    assert food.day_logs("u1", food.today()) == []
 
 
 def test_editing_a_label_entry_by_hand_drops_the_label_claim(sqlite_db):
@@ -75,13 +75,13 @@ def test_targets_default_then_set(sqlite_db):
 
 
 def test_the_report_has_every_day_and_averages_only_logged_ones(sqlite_db):
-    yesterday = clock.today() - timedelta(days=1)
+    yesterday = food.today() - timedelta(days=1)
     food.add_log("u1", **RICE, day=yesterday)
     food.add_log("u1", **RICE, day=yesterday)
     food.add_log("u1", text="x", kcal=2500, protein=1, carbs=1, fat=1)
 
     r = food.report("u1", 7)
-    assert len(r["days"]) == 7 and r["days"][-1]["day"] == clock.today().isoformat()
+    assert len(r["days"]) == 7 and r["days"][-1]["day"] == food.today().isoformat()
     assert r["days"][-1]["kcal"] == 2500 and r["days"][-2]["kcal"] == 560
     assert r["days"][0]["logged"] is False and r["days"][0]["kcal"] == 0
     assert r["logged_days"] == 2 and r["average"]["kcal"] == 1530
@@ -92,7 +92,7 @@ def test_nothing_crosses_accounts(sqlite_db):
     theirs = food.add_log("u2", **RICE)
     assert food.update_log("u1", theirs["id"], kcal=1) is None
     assert food.delete_log("u1", theirs["id"]) is False
-    assert food.day_logs("u1", clock.today()) == []
+    assert food.day_logs("u1", food.today()) == []
     assert food.report("u1", 3)["logged_days"] == 0
 
 
@@ -218,7 +218,7 @@ def test_dropping_an_item_recounts_the_entry_and_the_last_one_removes_it(sqlite_
     assert food.drop_item("u1", a["id"], 5) is None
     assert food.drop_item("someone-else", a["id"], 0) is None
     assert food.drop_item("u1", a["id"], 0) == {"deleted": a["id"]}
-    assert food.day_logs("u1", clock.today()) == []
+    assert food.day_logs("u1", food.today()) == []
 
 
 def test_an_estimate_says_which_meal(monkeypatch):
@@ -244,7 +244,7 @@ def test_moving_a_whole_entry_keeps_it_together(sqlite_db):
     a = _breakfast_logged_as_snack()
     changes = [{"log_id": a["id"], "index": i, "action": "move", "slot": "breakfast"} for i in range(3)]
     assert food.apply_changes("u1", changes) == 1
-    logs = food.day_logs("u1", clock.today())
+    logs = food.day_logs("u1", food.today())
     assert [(len(x["items"]), x["slot"]) for x in logs] == [(3, "breakfast")]
     assert food.totals(logs)["kcal"] == 280
 
@@ -252,7 +252,7 @@ def test_moving_a_whole_entry_keeps_it_together(sqlite_db):
 def test_moving_one_food_splits_it_off_and_the_numbers_follow(sqlite_db):
     a = _breakfast_logged_as_snack()
     assert food.apply_changes("u1", [{"log_id": a["id"], "index": 1, "action": "move", "slot": "lunch"}]) == 1
-    logs = {x["slot"]: x for x in food.day_logs("u1", clock.today())}
+    logs = {x["slot"]: x for x in food.day_logs("u1", food.today())}
     assert [i["name"] for i in logs["snack"]["items"]] == ["香蕉", "水煮蛋"] and logs["snack"]["kcal"] == 270
     assert [i["name"] for i in logs["lunch"]["items"]] == ["Monster"] and logs["lunch"]["kcal"] == 10
 
@@ -263,7 +263,7 @@ def test_changing_grams_scales_the_food_and_remove_takes_it_off(sqlite_db):
         {"log_id": a["id"], "index": 0, "action": "grams", "grams": 100},
         {"log_id": a["id"], "index": 1, "action": "remove"},
     ])
-    log = food.day_logs("u1", clock.today())[0]
+    log = food.day_logs("u1", food.today())[0]
     assert [i["name"] for i in log["items"]] == ["香蕉", "水煮蛋"]
     assert log["items"][0]["grams"] == 100 and log["items"][0]["kcal"] == 100
     assert log["kcal"] == 250
@@ -274,12 +274,12 @@ def test_changes_to_someone_elses_food_or_bad_positions_do_nothing(sqlite_db):
     assert food.apply_changes("intruder", [{"log_id": a["id"], "index": 0, "action": "remove"}]) == 0
     assert food.apply_changes("u1", [{"log_id": a["id"], "index": 9, "action": "remove"}]) == 0
     assert food.apply_changes("u1", [{"log_id": a["id"], "index": 0, "action": "move", "slot": "brunch"}]) == 0
-    assert food.day_logs("u1", clock.today())[0]["kcal"] == 280
+    assert food.day_logs("u1", food.today())[0]["kcal"] == 280
 
 
 def test_the_plan_keeps_only_real_references(sqlite_db):
     a = _breakfast_logged_as_snack()
-    foods = food_edit._foods(food.day_logs("u1", clock.today()))
+    foods = food_edit._foods(food.day_logs("u1", food.today()))
     answer = food_edit._Plan(is_correction=True, changes=[
         food_edit._Change(ref=f"{a['id']}:0", action="move", slot="breakfast"),
         food_edit._Change(ref="999:0", action="remove"),
@@ -308,3 +308,13 @@ def test_new_food_is_still_counted_when_something_is_already_logged(signed_in):
     food.add_log(UID, **RICE)
     body = client.post("/api/food/estimate", data={"text": "水煮馬鈴薯 200g", "kind": "meal"}).json()
     assert body["mode"] == "add" and body["totals"]["kcal"] == 148
+
+
+def test_the_food_day_turns_over_at_four_in_the_morning():
+    from datetime import date, datetime
+
+    at = lambda d, h: datetime(2026, 12, d, h, 30, tzinfo=clock.TZ)  # noqa: E731
+    assert food.today(at(20, 0)) == date(2026, 12, 19)  # a midnight snack is still yesterday
+    assert food.today(at(20, 3)) == date(2026, 12, 19)
+    assert food.today(at(20, 4)) == date(2026, 12, 20)
+    assert food.today(at(20, 23)) == date(2026, 12, 20)

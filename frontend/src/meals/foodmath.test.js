@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bySlot, cleanItems, dropItem, editItem, progress, scale, sumItems } from "./foodmath";
+import { bySlot, shiftDay, cleanItems, dropItem, editItem, progress, scale, sumItems } from "./foodmath";
 
 const est = {
   items: [{ name: "白飯", grams: 200, kcal: 280, protein: 5, carbs: 62, fat: 0.5 }],
@@ -75,5 +75,13 @@ describe("bySlot", () => {
     expect(m.breakfast.totals).toEqual({ kcal: 250, protein: 13, carbs: 26, fat: 10.3 });
     expect(m.dinner.items).toEqual([{ name: "雞胸", kcal: 250, protein: 45, carbs: 0, fat: 5, logId: 2, index: null }]);
     expect(m.lunch.items).toEqual([]);
+  });
+});
+
+describe("shiftDay", () => {
+  it("steps across month and year ends", () => {
+    expect(shiftDay("2026-12-20", -1)).toBe("2026-12-19");
+    expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+    expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
   });
 });
