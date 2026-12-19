@@ -87,7 +87,7 @@ async def estimate(
             _, photo_url = await run_in_threadpool(blobs.upload, f"food/{uid[:8]}", data, photo.content_type, ".jpg")
         except Exception:  # noqa: BLE001 — a lost photo should not lose the numbers
             pass
-    return {**result, "photo_url": photo_url, "kind": kind, "mode": "add"}
+    return {"kind": kind, **result, "photo_url": photo_url, "mode": "add"}
 
 
 @router.post("/edits")

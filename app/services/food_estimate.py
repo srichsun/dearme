@@ -60,9 +60,12 @@ class _Estimate(BaseModel):
         description="breakfast, lunch, dinner or snack — only if the person says which meal this is; else empty",
     )
     note: str = Field(default="", description="one short line on what was assumed")
+    is_label: bool = Field(
+        default=False, description="true when the photo is a nutrition facts label (營養標示), not the food itself"
+    )
 
 
-MEAL_PROMPT = """You estimate what a person ate. Break it into items with grams and nutrition for the amount eaten. Taiwanese portions unless told otherwise (一碗白飯 ≈ 200 g, 一份雞胸 ≈ 150 g, 一杯手搖飲 ≈ 500 ml). If there is a photo, judge portions from it and use the words as hints. Answer item names in the person's language. For a branded chain product (麥當勞, 7-Eleven, 全家, 星巴克, 摩斯…) use the brand's published Taiwan nutrition table if you know it and set published=true; otherwise estimate and leave it false. For table_name give the generic ingredient a food-composition table would list — for plain black coffee, tea or water give nothing, they are close to zero. Description: {text}"""
+MEAL_PROMPT = """You estimate what a person ate. Break it into items with grams and nutrition for the amount eaten. Taiwanese portions unless told otherwise (一碗白飯 ≈ 200 g, 一份雞胸 ≈ 150 g, 一杯手搖飲 ≈ 500 ml). If there is a photo, judge portions from it and use the words as hints. Answer item names in the person's language. For a branded chain product (麥當勞, 7-Eleven, 全家, 星巴克, 摩斯…) use the brand's published Taiwan nutrition table if you know it and set published=true; otherwise estimate and leave it false. For table_name give the generic ingredient a food-composition table would list — for plain black coffee, tea or water give nothing, they are close to zero. If the photo is a nutrition facts label (營養標示) rather than the food, set is_label true, read the printed numbers exactly (per serving, servings per package) and return ONE item named after the product for the amount the person says they ate (the whole package if they don't say), table_name empty. Description: {text}"""
 
 LABEL_PROMPT = """This is a nutrition facts label (營養標示). Read the numbers exactly: per-serving values and servings per package. The person ate {portion}. Return ONE item named after the product with kcal, protein, carbs, fat for what was eaten, grams = serving size × servings eaten if shown. table_name empty. Words from the person: {text}"""
 
@@ -168,7 +171,9 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None, saved: lis
 def estimate(text: str, photo: bytes | None = None, content_type: str = "image/jpeg", kind: str = "meal",
              user_id: str | None = None) -> dict:
     est = ask_model(text, photo, content_type, kind)
+    if est.is_label:  # one photo button: the model tells a label from a plate
+        kind = "label"
     saved = food_items.list_items(user_id) if user_id else []  # one query, reused for every item
     if kind != "label":
         est = find_brands(est, user_id, saved)
-    return check(est, kind, user_id, saved)
+    return {**check(est, kind, user_id, saved), "kind": kind}

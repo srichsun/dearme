@@ -37,7 +37,6 @@ export default function Food() {
   const [view, setView] = useState("day"); // "day" | "report"
   const [myFoods, setMyFoods] = useState(null); // null = closed
   const mealPhotoRef = useRef(null);
-  const labelPhotoRef = useRef(null);
 
   async function load() {
     const d = await getJSON("/api/food");
@@ -191,12 +190,10 @@ export default function Food() {
         {recorder.recording && live.caption && <p className="livecaption">{live.caption}</p>}
         {listening && <p className="hint">{t("listening")}</p>}
         <div className="photorow">
-          <button type="button" className="ghost" onClick={() => mealPhotoRef.current?.click()}>📷 {t("photoMeal")}</button>
-          <button type="button" className="ghost" onClick={() => labelPhotoRef.current?.click()}>🏷 {t("photoLabel")}</button>
-          {/* No `capture`: with it iOS opens the camera only; without it the
-              sheet offers camera, photo library, or a file. */}
+          {/* One button: the model tells a plate from a nutrition label. No
+              `capture`, so iOS offers camera, library, or a file. */}
+          <button type="button" className="ghost" onClick={() => mealPhotoRef.current?.click()}>📷 {t("photo")}</button>
           <input ref={mealPhotoRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0], "meal"); e.target.value = ""; }} />
-          <input ref={labelPhotoRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0], "label"); e.target.value = ""; }} />
           {photo && (
             <span className="photopick">
               <img src={photo.preview} alt="" />
@@ -204,10 +201,9 @@ export default function Food() {
             </span>
           )}
           <button type="button" className="primary" onClick={estimate} disabled={busy || (!text.trim() && !photo)} style={{ marginLeft: "auto" }}>
-            {busy && !est ? t("estimating") : t("estimate")}
+            {busy && !est && !changes ? t("estimating") : t("send")}
           </button>
         </div>
-        <p className="hint" style={{ margin: "0.4rem 0 0" }}>{t("photoHint")}</p>
         {error && <p className="qerror">{error}</p>}
 
         {changes && (

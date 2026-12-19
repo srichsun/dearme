@@ -95,3 +95,16 @@ def test_the_model_is_asked_with_the_photo_attached(monkeypatch):
     seen.clear()
     fe.estimate("兩顆蛋", None, "image/jpeg", "meal")
     assert seen["vision"] is False and len(seen["content"]) == 1
+
+
+def test_a_photo_the_model_reads_as_a_label_is_taken_as_printed(monkeypatch, sqlite_db):
+    from app.services import food_estimate as fe
+
+    class Fake:
+        def invoke(self, msgs):
+            return fe._Estimate(is_label=True, items=[fe._Item(name="無糖豆漿", grams=400, kcal=140, protein=14, carbs=6, fat=7, table_name="豆漿")])
+
+    monkeypatch.setattr(fe, "_estimator", lambda vision: Fake())
+    out = fe.estimate("", b"\xff\xd8\xff", "image/jpeg", "meal", "u1")
+    assert out["kind"] == "label"
+    assert out["items"][0]["source"] == "label" and out["items"][0]["kcal"] == 140
