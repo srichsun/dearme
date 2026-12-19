@@ -16,12 +16,9 @@ class FoodError(ValueError):
     pass
 
 
-DAY_STARTS_AT = 4  # a midnight snack still belongs to the day it ends
-
-
 def today(when: datetime | None = None) -> date:
-    """The food day: Taiwan time, but it turns over at 4 a.m., not midnight."""
-    return ((when or datetime.now(clock.TZ)).astimezone(clock.TZ) - timedelta(hours=DAY_STARTS_AT)).date()
+    """The food day: the date in Taiwan, turning over at midnight."""
+    return (when or datetime.now(clock.TZ)).astimezone(clock.TZ).date()
 
 
 def slot_at(when: datetime | None = None) -> str:

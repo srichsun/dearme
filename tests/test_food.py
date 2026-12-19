@@ -310,11 +310,9 @@ def test_new_food_is_still_counted_when_something_is_already_logged(signed_in):
     assert body["mode"] == "add" and body["totals"]["kcal"] == 148
 
 
-def test_the_food_day_turns_over_at_four_in_the_morning():
-    from datetime import date, datetime
+def test_the_food_day_turns_over_at_midnight_in_taiwan():
+    from datetime import date, datetime, timezone
 
-    at = lambda d, h: datetime(2026, 12, d, h, 30, tzinfo=clock.TZ)  # noqa: E731
-    assert food.today(at(20, 0)) == date(2026, 12, 19)  # a midnight snack is still yesterday
-    assert food.today(at(20, 3)) == date(2026, 12, 19)
-    assert food.today(at(20, 4)) == date(2026, 12, 20)
-    assert food.today(at(20, 23)) == date(2026, 12, 20)
+    assert food.today(datetime(2026, 12, 19, 23, 59, tzinfo=clock.TZ)) == date(2026, 12, 19)
+    assert food.today(datetime(2026, 12, 20, 0, 1, tzinfo=clock.TZ)) == date(2026, 12, 20)
+    assert food.today(datetime(2026, 12, 19, 16, 1, tzinfo=timezone.utc)) == date(2026, 12, 20)  # UTC 16:01 = Taipei 00:01
