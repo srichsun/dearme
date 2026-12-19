@@ -10,9 +10,6 @@ import GoDialog from "./GoDialog";
 import GoalSplash from "./GoalSplash";
 import ShopFromLink from "./ShopFromLink";
 import MealList from "./MealList";
-import Notes from "./Notes";
-import Shopping from "./Shopping";
-import Today from "./Today";
 import { buildStamp, newerBuildExists } from "./update";
 import QuickAdd from "./QuickAdd";
 
@@ -29,10 +26,9 @@ export default function MealsApp() {
   }, []);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
-  const [screen, setScreen] = useState("today");
+  const [screen, setScreen] = useState("food");
   const [splashed, setSplashed] = useState(false);
   const [editing, setEditing] = useState(null); // null | "new" | a meal
-  const tabSource = screen === "recipes" ? "home_cooked" : "eat_out";
   const [adding, setAdding] = useState(null); // null | "choose" | "shop"
   const [going, setGoing] = useState(false);
   // What GO chose, with a counter so choosing the same kind twice still fires.
@@ -106,20 +102,8 @@ export default function MealsApp() {
         </button>
       </header>
       <nav className="switch">
-        <button className={screen === "today" ? "on" : ""} onClick={() => setScreen("today")}>
-          {t("tabToday")}
-        </button>
         <button className={screen === "meals" ? "on" : ""} onClick={() => setScreen("meals")}>
           {t("tabMeals")}
-        </button>
-        <button className={screen === "recipes" ? "on" : ""} onClick={() => setScreen("recipes")}>
-          {t("tabRecipes")}
-        </button>
-        <button className={screen === "notes" ? "on" : ""} onClick={() => setScreen("notes")}>
-          {t("tabNotes")}
-        </button>
-        <button className={screen === "shop" ? "on" : ""} onClick={() => setScreen("shop")}>
-          {t("tabShop")}
         </button>
         <button className={screen === "food" ? "on" : ""} onClick={() => setScreen("food")}>
           {t("tabFood")}
@@ -141,15 +125,7 @@ export default function MealsApp() {
           </button>
         </div>
       )}
-      {screen === "recipes" && (
-        <div className="toolbar">
-          <button className="add wide" onClick={() => setEditing("new")} disabled={editing !== null}>
-            {t("add")}
-          </button>
-        </div>
-      )}
       <main>
-        {screen === "today" && <Today />}
         {screen === "meals" && (
           <MealList
             key="eat_out"
@@ -160,11 +136,6 @@ export default function MealsApp() {
             goRequest={goRequest}
           />
         )}
-        {screen === "recipes" && (
-          <MealList key="home_cooked" source="home_cooked" showMethods refreshKey={version} onEdit={setEditing} />
-        )}
-        {screen === "notes" && <Notes />}
-        {screen === "shop" && <Shopping />}
         {screen === "food" && <Food />}
       </main>
       <footer className="buildstamp">
@@ -212,7 +183,7 @@ export default function MealsApp() {
       {editing && (
         <QuickAdd
           meal={editing}
-          source={tabSource}
+          source="eat_out"
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
