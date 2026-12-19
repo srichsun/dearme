@@ -3,15 +3,18 @@ import logging
 from datetime import date
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUid
 from app.core import clock
+from app.models.food import KINDS
 from app.schemas.food import LogPatch, LogWrite, TargetsWrite
 from app.services import blobs, food, food_estimate, food_items
 from app.services.food import FoodError
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/food", tags=["food"])
+MAX_PHOTO = 6 * 1024 * 1024
 
 
 def explain(exc: Exception) -> str:
@@ -29,7 +32,6 @@ def explain(exc: Exception) -> str:
         return "模型回應逾時，再試一次；照片大的話先縮小。"
     first = text.splitlines()[0] if text else ""
     return f"{exc.__class__.__name__}: {first[:160]}" if first else exc.__class__.__name__
-MAX_PHOTO = 6 * 1024 * 1024
 
 
 def _day(value: str | None) -> date:
@@ -57,7 +59,7 @@ async def estimate(
 ):
     """Words and/or a photo in, numbers out. Nothing is saved; the photo is
     stored so the save can point at it."""
-    if kind not in ("meal", "label"):
+    if kind not in KINDS:
         raise HTTPException(status_code=422, detail="kind is meal or label")
     data = await photo.read() if photo else None
     if not (text or "").strip() and not data:
@@ -67,16 +69,19 @@ async def estimate(
     if data and not (photo.content_type or "").startswith("image/"):
         raise HTTPException(status_code=422, detail="Only image files")
     try:
-        result = food_estimate.estimate(text, data, photo.content_type if photo else "image/jpeg", kind, uid)
+        # Off the event loop: the model call and web searches block for seconds.
+        result = await run_in_threadpool(
+            food_estimate.estimate, text, data, photo.content_type if photo else "image/jpeg", kind, uid
+        )
     except Exception as e:  # noqa: BLE001 — the model is the one thing here that fails in the wild
         log.exception("Food estimate failed")  # the whole traceback, in the logs
         raise HTTPException(status_code=502, detail=explain(e))  # the one line, on the screen
     photo_url = None
     if data:
         try:
-            _, photo_url = blobs.upload(f"food/{uid[:8]}", data, photo.content_type, ".jpg")
+            _, photo_url = await run_in_threadpool(blobs.upload, f"food/{uid[:8]}", data, photo.content_type, ".jpg")
         except Exception:  # noqa: BLE001 — a lost photo should not lose the numbers
-            photo_url = None
+            pass
     return {**result, "photo_url": photo_url, "kind": kind}
 
 

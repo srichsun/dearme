@@ -8,12 +8,7 @@ from sqlalchemy import select
 
 from app.core import db
 from app.models import FoodItem
-
-NUTRIENTS = ("kcal", "protein", "carbs", "fat")
-
-
-def _norm(s: str) -> str:
-    return (s or "").strip().replace("（", "(").replace("）", ")").lower()
+from app.services.nutrition_db import NUTRIENTS, norm, per_grams  # noqa: F401 — per_grams re-exported
 
 
 def _dict(i: FoodItem) -> dict:
@@ -60,30 +55,22 @@ def forget(user_id: str, item_id: int) -> bool:
         return True
 
 
-def match(user_id: str, name: str) -> dict | None:
+def match(user_id: str, name: str, rows: list[dict] | None = None) -> dict | None:
     """The saved food this name means: equal first, then the longest saved
-    name contained in it, then a saved name that contains it (3+ chars)."""
-    q = _norm(name)
+    name contained in it, then a saved name that contains it (3+ chars).
+    Pass `rows` (from list_items) to skip the query when matching many names."""
+    q = norm(name)
     if not q or not user_id:
         return None
-    rows = list_items(user_id)
-    for r in rows:
-        if _norm(r["name"]) == q:
+    keyed = [(norm(r["name"]), r) for r in (list_items(user_id) if rows is None else rows)]
+    for k, r in keyed:
+        if k == q:
             return r
-    best = None
-    for r in rows:
-        k = _norm(r["name"])
-        if len(k) >= 2 and k in q and (best is None or len(k) > len(_norm(best["name"]))):
-            best = r
-    if best:
-        return best
+    contained = [(k, r) for k, r in keyed if len(k) >= 2 and k in q]
+    if contained:
+        return max(contained, key=lambda kr: len(kr[0]))[1]
     if len(q) >= 3:
-        for r in rows:
-            if q in _norm(r["name"]):
+        for k, r in keyed:
+            if q in k:
                 return r
     return None
-
-
-def per_grams(item: dict, grams: float) -> dict:
-    f = max(grams, 0) / 100.0
-    return {n: round(item[n] * f, 1) for n in NUTRIENTS}

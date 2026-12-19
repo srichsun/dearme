@@ -1,5 +1,6 @@
 """Central configuration, loaded from environment / .env."""
 import os
+import re
 
 from dotenv import load_dotenv
 
@@ -23,6 +24,15 @@ ANTHROPIC_CHAT_MODEL = os.getenv("ANTHROPIC_CHAT_MODEL", "claude-haiku-4-5")
 DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql+psycopg://coach:coach@localhost:5433/coach"
 )
+
+
+def with_psycopg(url: str) -> str:
+    """Providers (Neon, Cloud SQL) hand out plain postgresql:// URLs; the app
+    runs on psycopg 3, which SQLAlchemy only picks with an explicit driver."""
+    return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", url)
+
+
+DATABASE_URL = with_psycopg(DATABASE_URL)
 
 # --- Speech-to-text & embeddings (both OpenAI, regardless of LLM_PROVIDER) ---
 # gpt-4o-mini-transcribe is newer and more accurate than whisper-1, at a

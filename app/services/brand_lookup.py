@@ -13,6 +13,7 @@ from functools import lru_cache
 from langchain_openai import ChatOpenAI
 
 from app.core import budget, config
+from app.services.nutrition_db import NUTRIENTS
 
 PROMPT = (
     "Find the OFFICIAL nutrition facts (from the maker's or chain's own site or label) for: {product}. "
@@ -22,9 +23,7 @@ PROMPT = (
     "If you cannot find the maker's own numbers, answer {{\"found\": false}}."
 )
 
-FIELDS = ("kcal", "protein", "carbs", "fat")
-
-
+@lru_cache(maxsize=1)
 def _model():
     return ChatOpenAI(
         model=budget.CHAT_MODEL, api_key=config.OPENAI_API_KEY, use_responses_api=True, timeout=45.0
@@ -43,7 +42,7 @@ def parse(text: str) -> dict | None:
     if not data.get("found"):
         return None
     try:
-        out = {f: float(data[f]) for f in FIELDS}
+        out = {f: float(data[f]) for f in NUTRIENTS}
         out["serving_g"] = float(data.get("serving_g") or 0) or None
     except (KeyError, TypeError, ValueError):
         return None

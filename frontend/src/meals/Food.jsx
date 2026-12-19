@@ -22,6 +22,7 @@ const SOURCE_KEY = { tfnd: "fromTable", model: "fromModel", label: "fromLabel", 
 // few seconds, get nudged if they look off, and land on the day's bars.
 export default function Food() {
   const { t } = useLang();
+  const sourceLabel = (source) => t(SOURCE_KEY[source] || "fromModel");
   const [day, setDay] = useState(null); // {day, logs, totals, targets}
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState(null); // {file, kind, preview}
@@ -56,6 +57,9 @@ export default function Food() {
       setListening(false);
     }
   });
+
+  // Free the preview's memory whenever the photo is replaced or cleared.
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.preview), [photo]);
 
   async function pickPhoto(file, kind) {
     if (!file) return;
@@ -246,7 +250,7 @@ export default function Food() {
                 <li key={idx}>
                   <div className="itemhead">
                     <span className="itemname">{i.name} <small>{i.grams} g</small></span>
-                    <em className={"src " + i.source}>{t(SOURCE_KEY[i.source] || "fromModel")}</em>
+                    <em className={"src " + i.source}>{sourceLabel(i.source)}</em>
                     <button type="button" className="habitdel" aria-label={t("del")} onClick={() => setEst((e) => dropItem(e, idx))}>×</button>
                   </div>
                   <div className="itemnums">
@@ -291,7 +295,7 @@ export default function Food() {
               {myFoods.map((f) => (
                 <li key={f.id}>
                   <span className="habittext" style={{ display: "grid" }}>
-                    <span>{f.name} <em className={"src " + f.source}>{t(SOURCE_KEY[f.source] || "fromModel")}</em></span>
+                    <span>{f.name} <em className={"src " + f.source}>{sourceLabel(f.source)}</em></span>
                     <small className="foodmacros">{t("per100")}: {Math.round(f.kcal)} kcal · P {Math.round(f.protein)} · C {Math.round(f.carbs)} · F {Math.round(f.fat)} · {f.serving_g} g</small>
                   </span>
                   <button type="button" className="habitdel" aria-label={t("del")} onClick={() => forgetFood(f.id)}>×</button>
@@ -312,7 +316,7 @@ export default function Food() {
               <div className="foodhead">
                 <span className="starnum">{new Date(l.eaten_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 <b>{Math.round(l.kcal)}</b> <small>kcal</small>
-                <em className={"src " + l.source}>{t(SOURCE_KEY[l.source] || "fromModel")}</em>
+                <em className={"src " + l.source}>{sourceLabel(l.source)}</em>
               </div>
               <p className="foodtext">{l.text}</p>
               <p className="foodmacros">P {Math.round(l.protein)} · C {Math.round(l.carbs)} · F {Math.round(l.fat)}</p>

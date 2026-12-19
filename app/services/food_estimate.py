@@ -15,9 +15,8 @@ from functools import lru_cache
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from app.services import brand_lookup, chat_model, food_items, nutrition_db
-
-NUTRIENTS = ("kcal", "protein", "carbs", "fat")
+from app.services import brand_lookup, chat_model, food, food_items, nutrition_db
+from app.services.nutrition_db import NUTRIENTS
 
 
 class _Item(BaseModel):
@@ -95,35 +94,37 @@ def _far_apart(a: float, b: float) -> bool:
 MAX_LOOKUPS = 3
 
 
-def find_brands(estimate: _Estimate, user_id: str | None) -> _Estimate:
+def find_brands(estimate: _Estimate, user_id: str | None, saved: list[dict] | None = None) -> _Estimate:
     """For each named brand the person hasn't saved, fetch the maker's own
     numbers and put them on the item, scaled to the grams eaten. In
-    parallel: each lookup is a web search."""
+    parallel, one search per distinct brand: each lookup is a web search."""
     todo = [
         it for it in estimate.items
         if it.brand and not it.published and it.grams >= 0
-        and not (user_id and (food_items.match(user_id, it.name) or food_items.match(user_id, it.brand)))
-    ][:MAX_LOOKUPS]
-    if not todo:
+        and not (user_id and (food_items.match(user_id, it.name, saved) or food_items.match(user_id, it.brand, saved)))
+    ]
+    brands = list(dict.fromkeys(it.brand for it in todo))[:MAX_LOOKUPS]
+    if not brands:
         return estimate
     with ThreadPoolExecutor(max_workers=MAX_LOOKUPS) as pool:
-        found = list(pool.map(lambda it: brand_lookup.lookup(it.brand), todo))
-    for it, official in zip(todo, found):
+        by_brand = dict(zip(brands, pool.map(brand_lookup.lookup, brands)))
+    for it in todo:
+        official = by_brand.get(it.brand)
         if not official:
             continue
         serving = official["serving_g"]
         factor = (it.grams / serving) if (serving and it.grams > 0) else 1.0
-        for n in ("kcal", "protein", "carbs", "fat"):
+        for n in NUTRIENTS:
             setattr(it, n, official[n] * factor)
         if not it.grams and serving:
             it.grams = serving
         it.published, it.url = True, official["url"]
-        if official["product"]:
-            it.name = official["product"] if not it.name else it.name
+        if official["product"] and not it.name:
+            it.name = official["product"]
     return estimate
 
 
-def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
+def check(estimate: _Estimate, kind: str, user_id: str | None = None, saved: list[dict] | None = None) -> dict:
     """Decide each item's numbers and say where they came from.
 
     Order: a label photo is read as printed → the person's own saved food
@@ -138,23 +139,21 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
             "source": "label" if kind == "label" else ("brand" if it.published else "model"),
             "matched": None, "url": it.url,
         }
-        saved = food_items.match(user_id, it.name) if user_id and kind != "label" else None
-        if saved and it.grams > 0:
-            row.update(food_items.per_grams(saved, it.grams))
-            row["kcal"] = round(row["kcal"], 0)
-            row["source"], row["matched"] = "saved", saved["name"]
+        mine = food_items.match(user_id, it.name, saved) if user_id and kind != "label" else None
+        if mine and it.grams > 0:
+            row.update(nutrition_db.per_grams(mine, it.grams))
+            row["source"], row["matched"] = "saved", mine["name"]
         elif kind != "label" and not it.published:
-            food = nutrition_db.match(it.table_name or "") or nutrition_db.match(it.name)
-            if food and it.grams > 0:
-                table = nutrition_db.per_grams(food, it.grams)
+            hit = nutrition_db.match(it.table_name or "") or nutrition_db.match(it.name)
+            if hit and it.grams > 0:
+                table = nutrition_db.per_grams(hit, it.grams)
                 if _far_apart(table["kcal"], it.kcal):
-                    row["matched"] = f"資料庫對到「{food['name']}」但差太多，未採用"
+                    row["matched"] = f"資料庫對到「{hit['name']}」但差太多，未採用"
                 else:
                     row.update(table)
-                    row["kcal"] = round(row["kcal"], 0)
-                    row["source"], row["matched"] = "tfnd", food["name"]
+                    row["source"], row["matched"] = "tfnd", hit["name"]
         items.append(row)
-    totals = {n: round(sum(i[n] for i in items), 1 if n != "kcal" else 0) for n in NUTRIENTS}
+    totals = food.totals(items)
     sources = {i["source"] for i in items}
     source = sources.pop() if len(sources) == 1 else ("mixed" if sources else "model")
     return {"items": items, "totals": totals, "note": estimate.note, "source": source}
@@ -163,6 +162,7 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None) -> dict:
 def estimate(text: str, photo: bytes | None = None, content_type: str = "image/jpeg", kind: str = "meal",
              user_id: str | None = None) -> dict:
     est = ask_model(text, photo, content_type, kind)
+    saved = food_items.list_items(user_id) if user_id else []  # one query, reused for every item
     if kind != "label":
-        est = find_brands(est, user_id)
-    return check(est, kind, user_id)
+        est = find_brands(est, user_id, saved)
+    return check(est, kind, user_id, saved)

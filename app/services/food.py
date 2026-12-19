@@ -8,8 +8,7 @@ from app.core import clock, db
 from app.models import FoodLog, NutritionTarget
 from app.models.food import KINDS, SOURCES
 from app.services import food_items
-
-NUTRIENTS = ("kcal", "protein", "carbs", "fat")
+from app.services.nutrition_db import NUTRIENTS, rounded
 DEFAULT_TARGET = {"kcal": 2500, "protein": 160, "carbs": 280, "fat": 80}
 
 
@@ -68,9 +67,13 @@ def add_log(user_id: str, *, text: str, kcal, protein, carbs, fat, kind="meal", 
     return out
 
 
+def _own(s, user_id: str, log_id: int) -> FoodLog | None:
+    return s.scalar(select(FoodLog).where(FoodLog.id == log_id, FoodLog.user_id == user_id))
+
+
 def update_log(user_id: str, log_id: int, **changes) -> dict | None:
     with db.get_session() as s:
-        log = s.scalar(select(FoodLog).where(FoodLog.id == log_id, FoodLog.user_id == user_id))
+        log = _own(s, user_id, log_id)
         if log is None:
             return None
         if "text" in changes and changes["text"] is not None:
@@ -83,14 +86,15 @@ def update_log(user_id: str, log_id: int, **changes) -> dict | None:
             current = {n: getattr(log, n) for n in NUTRIENTS}
             for n, v in _numbers({**current, **nums}).items():
                 setattr(log, n, v)
-            log.source = "model" if log.source == "label" else log.source  # edited by hand: no longer the label's word
+            if log.source == "label":  # edited by hand: no longer the label's word
+                log.source = "model"
         s.commit()
         return _dict(log)
 
 
 def delete_log(user_id: str, log_id: int) -> bool:
     with db.get_session() as s:
-        log = s.scalar(select(FoodLog).where(FoodLog.id == log_id, FoodLog.user_id == user_id))
+        log = _own(s, user_id, log_id)
         if log is None:
             return False
         s.delete(log)
@@ -99,7 +103,7 @@ def delete_log(user_id: str, log_id: int) -> bool:
 
 
 def totals(logs: list[dict]) -> dict:
-    return {n: round(sum(x[n] for x in logs), 1 if n != "kcal" else 0) for n in NUTRIENTS}
+    return rounded({n: sum(x[n] for x in logs) for n in NUTRIENTS})
 
 
 def day_logs(user_id: str, day: date) -> list[dict]:
@@ -157,9 +161,6 @@ def report(user_id: str, days: int) -> dict:
         t = totals(by_day.get(d, []))
         series.append({"day": d.isoformat(), **t, "logged": d in by_day})
     logged = [x for x in series if x["logged"]]
-    average = (
-        {n: round(sum(x[n] for x in logged) / len(logged), 1 if n != "kcal" else 0) for n in NUTRIENTS}
-        if logged else None
-    )
+    average = rounded({n: sum(x[n] for x in logged) / len(logged) for n in NUTRIENTS}) if logged else None
     on_target = sum(1 for x in logged if abs(x["kcal"] - target["kcal"]) <= 0.1 * target["kcal"])
     return {"days": series, "average": average, "logged_days": len(logged), "on_target_days": on_target, "targets": target}

@@ -17,7 +17,16 @@ from pathlib import Path
 
 _PATH = Path(__file__).resolve().parents[1] / "data" / "tfnd.json"
 
-NUTRIENTS = ("kcal", "protein", "fat", "carbs")
+NUTRIENTS = ("kcal", "protein", "carbs", "fat")
+
+
+def round_nutrient(n: str, v: float) -> float:
+    """kcal to a whole number, grams to one decimal — the app's one rule."""
+    return round(v, 0 if n == "kcal" else 1)
+
+
+def rounded(values: dict) -> dict:
+    return {n: round_nutrient(n, values[n]) for n in NUTRIENTS}
 
 
 @lru_cache(maxsize=1)
@@ -32,30 +41,30 @@ def _index() -> dict[str, dict]:
     exact earlier one, so the canonical name wins over a shared alias."""
     idx: dict[str, dict] = {}
     for food in foods():  # canonical names first: 馬鈴薯 is the potato,
-        idx.setdefault(_norm(food["name"]), food)  # not 紅馬鈴薯's alias
+        idx.setdefault(norm(food["name"]), food)  # not 紅馬鈴薯's alias
     for food in foods():
         # "酪梨(綠皮)", "酪梨(室溫存放3天)" — the table often has only
         # variants; the bare name should still find one (the first listed).
         base = _bare(food["name"])
-        if base and base != _norm(food["name"]):
+        if base and base != norm(food["name"]):
             idx.setdefault(base, food)
     for food in foods():
         for alias in food["aliases"]:
             # 洋芋 is an alias of 紅馬鈴薯, 馬鈴薯 and 小馬鈴薯 alike: an alias
             # points at the plainest variant, i.e. the shortest name.
-            key = _norm(alias)
+            key = norm(alias)
             if key not in idx or len(food["name"]) < len(idx[key]["name"]):
                 idx[key] = food
     return idx
 
 
-def _norm(s: str) -> str:
+def norm(s: str) -> str:
     return (s or "").strip().replace("（", "(").replace("）", ")").lower()
 
 
 def _bare(s: str) -> str:
     """The name without any parenthetical: "酪梨(綠皮)" → "酪梨"."""
-    return re.sub(r"\([^)]*\)", "", _norm(s)).strip()
+    return re.sub(r"\([^)]*\)", "", norm(s)).strip()
 
 
 def match(name: str) -> dict | None:
@@ -65,7 +74,7 @@ def match(name: str) -> dict | None:
     "薯條" → None unless the table has it: partial matches must be at least
     two characters and must be a whole entry, never a substring of one.
     """
-    q = _norm(name)
+    q = norm(name)
     if not q:
         return None
     idx = _index()
@@ -90,6 +99,6 @@ def match(name: str) -> dict | None:
 
 
 def per_grams(food: dict, grams: float) -> dict:
-    """kcal / protein / fat / carbs for this many grams of the food."""
+    """The four nutrients for this many grams of a per-100 g food."""
     factor = max(grams, 0) / 100.0
-    return {n: round((food.get(n) or 0) * factor, 1) for n in NUTRIENTS}
+    return rounded({n: (food.get(n) or 0) * factor for n in NUTRIENTS})

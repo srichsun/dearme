@@ -50,3 +50,20 @@ def test_a_failed_lookup_leaves_the_estimate(monkeypatch):
     est = _est({"name": "神秘牌蛋白粉", "grams": 30, "kcal": 120, "protein": 20, "carbs": 5, "fat": 2, "brand": "神秘牌 蛋白粉"})
     item = fe.check(fe.find_brands(est, None), "meal")["items"][0]
     assert item["source"] == "model" and item["kcal"] == 120 and item["url"] is None
+
+
+def test_one_search_per_brand_even_when_two_items_share_it(monkeypatch):
+    seen = []
+
+    def fake(product):
+        seen.append(product)
+        return {"kcal": 100, "protein": 10, "carbs": 10, "fat": 1, "serving_g": 100, "product": "", "url": None}
+
+    monkeypatch.setattr(brand_lookup, "lookup", fake)
+    est = _est(
+        {"name": "御飯糰", "grams": 100, "kcal": 1, "protein": 1, "carbs": 1, "fat": 1, "brand": "7-11 御飯糰"},
+        {"name": "御飯糰 第二個", "grams": 200, "kcal": 1, "protein": 1, "carbs": 1, "fat": 1, "brand": "7-11 御飯糰"},
+    )
+    out = fe.check(fe.find_brands(est, None), "meal")
+    assert seen == ["7-11 御飯糰"]
+    assert [i["kcal"] for i in out["items"]] == [100, 200]

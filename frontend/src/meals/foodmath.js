@@ -2,10 +2,13 @@
 
 export const NUTRIENTS = ["kcal", "protein", "carbs", "fat"];
 
+// The API's rounding: kcal whole, grams to one decimal.
+export const roundNutrient = (n, v) => (n === "kcal" ? Math.round(v) : Math.round(v * 10) / 10);
+
 // Scale a whole estimate (items and totals) by a factor: "less" is ×0.75,
 // "more" ×1.5. Rounded the way the API rounds.
 export function scale(est, factor) {
-  const r = (n, v) => (n === "kcal" ? Math.round(v) : Math.round(v * 10) / 10);
+  const r = roundNutrient;
   const items = (est.items || []).map((i) => {
     const out = { ...i, grams: Math.round((i.grams || 0) * factor) };
     for (const n of NUTRIENTS) out[n] = r(n, (i[n] || 0) * factor);
@@ -34,6 +37,7 @@ export async function shrinkImage(file, maxSide = 1280) {
     canvas.width = Math.round(bitmap.width * ratio);
     canvas.height = Math.round(bitmap.height * ratio);
     canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
     const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.8));
     return blob || file;
   } catch {
@@ -47,7 +51,7 @@ export function sumItems(items) {
   const totals = {};
   for (const n of NUTRIENTS) {
     const sum = (items || []).reduce((acc, i) => acc + (Number(i[n]) || 0), 0);
-    totals[n] = n === "kcal" ? Math.round(sum) : Math.round(sum * 10) / 10;
+    totals[n] = roundNutrient(n, sum);
   }
   return totals;
 }

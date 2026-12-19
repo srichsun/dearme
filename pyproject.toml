@@ -33,3 +33,4 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]  # ops/ functions have their own deps and tests

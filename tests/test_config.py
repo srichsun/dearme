@@ -65,3 +65,14 @@ def test_the_writing_calls_get_a_longer_budget_than_a_reply(monkeypatch):
         chat_model.build_chat_model(timeout=chat_model.WRITE_TIMEOUT).request_timeout
         == chat_model.WRITE_TIMEOUT
     )
+
+
+def test_plain_postgres_urls_get_the_psycopg_driver():
+    """Database URLs pasted from a provider work as given."""
+    assert config.with_psycopg("postgresql://u:p@h/db?sslmode=require") == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    assert config.with_psycopg("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+
+
+def test_an_explicit_driver_or_sqlite_is_left_alone():
+    assert config.with_psycopg("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert config.with_psycopg("sqlite:///:memory:") == "sqlite:///:memory:"
