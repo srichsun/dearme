@@ -30,6 +30,7 @@ export default function Food() {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
   const [est, setEst] = useState(null); // the preview waiting to be saved
+  const [changes, setChanges] = useState(null); // a spoken correction waiting to be applied
   const [editingTargets, setEditingTargets] = useState(false);
   const [targetDraft, setTargetDraft] = useState(null);
   const [view, setView] = useState("day"); // "day" | "report"
@@ -87,7 +88,34 @@ export default function Food() {
       setError(why ? `${t("estimateFailed")} — ${why}` : `${t("estimateFailed")} (HTTP ${res.status})`);
       return;
     }
-    setEst(await res.json());
+    const body = await res.json();
+    if (body.mode === "edit") {
+      setEst(null);
+      setChanges(body.changes);
+    } else {
+      setChanges(null);
+      setEst(body);
+    }
+  }
+
+  async function applyChanges() {
+    if (!changes || busy) return;
+    setBusy(true);
+    const ok = await send("/api/food/edits", "POST", { changes });
+    setBusy(false);
+    if (!ok) {
+      setError(t("saveFailed"));
+      return;
+    }
+    setChanges(null);
+    setText("");
+    load();
+  }
+
+  function changeLine(c) {
+    if (c.action === "move") return `${c.name}：${t(c.from_slot)} → ${t(c.slot)}`;
+    if (c.action === "grams") return `${c.name}：${c.from_grams ?? "?"} g → ${c.grams} g`;
+    return `${c.name}：${t("removeFood")}`;
   }
 
   async function save() {
@@ -176,6 +204,20 @@ export default function Food() {
         <p className="hint" style={{ margin: "0.4rem 0 0" }}>{t("photoHint")}</p>
         {error && <p className="qerror">{error}</p>}
 
+        {changes && (
+          <div className="estimate">
+            <p className="qnum">{t("changesTitle")}</p>
+            <ul className="mealitems">
+              {changes.map((c, idx) => <li key={idx}><span>{changeLine(c)}</span></li>)}
+            </ul>
+            <div className="qafoot">
+              <button type="button" className="ghost" onClick={() => setChanges(null)}>{t("discard")}</button>
+              <button type="button" className="primary" onClick={applyChanges} disabled={busy} style={{ marginLeft: "auto" }}>
+                {busy ? t("saving") : t("applyChanges")}
+              </button>
+            </div>
+          </div>
+        )}
         {est && (
           <div className="estimate">
             <div className="esttotals">

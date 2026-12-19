@@ -8,8 +8,8 @@ from fastapi.concurrency import run_in_threadpool
 from app.api.deps import CurrentUid
 from app.core import clock
 from app.models.food import KINDS
-from app.schemas.food import LogPatch, LogWrite, TargetsWrite
-from app.services import blobs, food, food_estimate, food_items
+from app.schemas.food import EditsWrite, LogPatch, LogWrite, TargetsWrite
+from app.services import blobs, food, food_edit, food_estimate, food_items
 from app.services.food import FoodError
 
 log = logging.getLogger(__name__)
@@ -69,6 +69,11 @@ async def estimate(
     if data and not (photo.content_type or "").startswith("image/"):
         raise HTTPException(status_code=422, detail="Only image files")
     try:
+        # Words alone may be a correction to what's already logged.
+        if not data:
+            changes = await run_in_threadpool(food_edit.plan, uid, text)
+            if changes:
+                return {"mode": "edit", "changes": changes}
         # Off the event loop: the model call and web searches block for seconds.
         result = await run_in_threadpool(
             food_estimate.estimate, text, data, photo.content_type if photo else "image/jpeg", kind, uid
@@ -82,7 +87,13 @@ async def estimate(
             _, photo_url = await run_in_threadpool(blobs.upload, f"food/{uid[:8]}", data, photo.content_type, ".jpg")
         except Exception:  # noqa: BLE001 — a lost photo should not lose the numbers
             pass
-    return {**result, "photo_url": photo_url, "kind": kind}
+    return {**result, "photo_url": photo_url, "kind": kind, "mode": "add"}
+
+
+@router.post("/edits")
+def apply_edits(req: EditsWrite, uid: CurrentUid):
+    """Apply the changes a correction asked for, after the person confirmed."""
+    return {"applied": food.apply_changes(uid, [c.model_dump() for c in req.changes])}
 
 
 @router.post("", status_code=201)

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.core import clock
 from app.core import security as auth
 from app.main import app
-from app.services import blobs, food, food_estimate
+from app.services import blobs, food, food_edit, food_estimate
 from app.services.food import FoodError
 
 client = TestClient(app)
@@ -98,6 +98,13 @@ def test_nothing_crosses_accounts(sqlite_db):
 
 # --- routes ---
 
+class _Planner:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def invoke(self, msgs):
+        return self.answer
+
 @pytest.fixture
 def signed_in(sqlite_db, monkeypatch):
     app.dependency_overrides[auth.current_user_uid] = lambda: UID
@@ -111,6 +118,8 @@ def signed_in(sqlite_db, monkeypatch):
 
     monkeypatch.setattr(food_estimate, "_estimator", lambda vision: Fake())
     monkeypatch.setattr(food_estimate.brand_lookup, "lookup", lambda p: None)
+    # No real model call for "is this a correction?": new food unless a test says so.
+    monkeypatch.setattr(food_edit, "_planner", lambda: _Planner(food_edit._Plan(is_correction=False)))
     monkeypatch.setattr(blobs, "upload", lambda prefix, data, ct, ext=".jpg": ("food/x.jpg", "https://bucket/food/x.jpg"))
     yield
     app.dependency_overrides.pop(auth.current_user_uid, None)
@@ -217,3 +226,85 @@ def test_an_estimate_says_which_meal(monkeypatch):
     assert food_estimate.check(est, "meal")["slot"] == "lunch"
     est = food_estimate._Estimate(items=[], slot="brunch")
     assert food_estimate.check(est, "meal")["slot"] in ("breakfast", "lunch", "dinner", "snack")
+
+
+
+BREAKFAST = [
+    {"name": "香蕉", "grams": 120, "kcal": 120, "protein": 1.2, "carbs": 30, "fat": 0.4},
+    {"name": "Monster", "grams": 500, "kcal": 10, "protein": 0, "carbs": 3, "fat": 0},
+    {"name": "水煮蛋", "grams": 100, "kcal": 150, "protein": 12, "carbs": 1, "fat": 10},
+]
+
+
+def _breakfast_logged_as_snack():
+    return food.add_log("u1", text="早餐", kcal=280, protein=13.2, carbs=34, fat=10.4, items=BREAKFAST, slot="snack")
+
+
+def test_moving_a_whole_entry_keeps_it_together(sqlite_db):
+    a = _breakfast_logged_as_snack()
+    changes = [{"log_id": a["id"], "index": i, "action": "move", "slot": "breakfast"} for i in range(3)]
+    assert food.apply_changes("u1", changes) == 1
+    logs = food.day_logs("u1", clock.today())
+    assert [(len(x["items"]), x["slot"]) for x in logs] == [(3, "breakfast")]
+    assert food.totals(logs)["kcal"] == 280
+
+
+def test_moving_one_food_splits_it_off_and_the_numbers_follow(sqlite_db):
+    a = _breakfast_logged_as_snack()
+    assert food.apply_changes("u1", [{"log_id": a["id"], "index": 1, "action": "move", "slot": "lunch"}]) == 1
+    logs = {x["slot"]: x for x in food.day_logs("u1", clock.today())}
+    assert [i["name"] for i in logs["snack"]["items"]] == ["香蕉", "水煮蛋"] and logs["snack"]["kcal"] == 270
+    assert [i["name"] for i in logs["lunch"]["items"]] == ["Monster"] and logs["lunch"]["kcal"] == 10
+
+
+def test_changing_grams_scales_the_food_and_remove_takes_it_off(sqlite_db):
+    a = _breakfast_logged_as_snack()
+    food.apply_changes("u1", [
+        {"log_id": a["id"], "index": 0, "action": "grams", "grams": 100},
+        {"log_id": a["id"], "index": 1, "action": "remove"},
+    ])
+    log = food.day_logs("u1", clock.today())[0]
+    assert [i["name"] for i in log["items"]] == ["香蕉", "水煮蛋"]
+    assert log["items"][0]["grams"] == 100 and log["items"][0]["kcal"] == 100
+    assert log["kcal"] == 250
+
+
+def test_changes_to_someone_elses_food_or_bad_positions_do_nothing(sqlite_db):
+    a = _breakfast_logged_as_snack()
+    assert food.apply_changes("intruder", [{"log_id": a["id"], "index": 0, "action": "remove"}]) == 0
+    assert food.apply_changes("u1", [{"log_id": a["id"], "index": 9, "action": "remove"}]) == 0
+    assert food.apply_changes("u1", [{"log_id": a["id"], "index": 0, "action": "move", "slot": "brunch"}]) == 0
+    assert food.day_logs("u1", clock.today())[0]["kcal"] == 280
+
+
+def test_the_plan_keeps_only_real_references(sqlite_db):
+    a = _breakfast_logged_as_snack()
+    foods = food_edit._foods(food.day_logs("u1", clock.today()))
+    answer = food_edit._Plan(is_correction=True, changes=[
+        food_edit._Change(ref=f"{a['id']}:0", action="move", slot="breakfast"),
+        food_edit._Change(ref="999:0", action="remove"),
+        food_edit._Change(ref=f"{a['id']}:1", action="grams"),  # no grams given
+    ])
+    out = food_edit.describe(answer, foods)
+    assert out == [{"log_id": a["id"], "index": 0, "action": "move", "name": "香蕉",
+                    "slot": "breakfast", "from_slot": "snack", "grams": None, "from_grams": 120}]
+    assert food_edit.describe(food_edit._Plan(is_correction=False), foods) is None
+
+
+def test_a_spoken_correction_comes_back_as_changes_and_applies(signed_in, monkeypatch):
+    a = food.add_log(UID, text="早餐", kcal=280, protein=13.2, carbs=34, fat=10.4, items=BREAKFAST, slot="snack")
+    answer = food_edit._Plan(is_correction=True, changes=[
+        food_edit._Change(ref=f"{a['id']}:{i}", action="move", slot="breakfast") for i in range(3)
+    ])
+    monkeypatch.setattr(food_edit, "_planner", lambda: _Planner(answer))
+    body = client.post("/api/food/estimate", data={"text": "那是早餐不是點心", "kind": "meal"}).json()
+    assert body["mode"] == "edit" and len(body["changes"]) == 3
+    applied = client.post("/api/food/edits", json={"changes": body["changes"]}).json()
+    assert applied == {"applied": 1}
+    assert {x["slot"] for x in client.get("/api/food").json()["logs"]} == {"breakfast"}
+
+
+def test_new_food_is_still_counted_when_something_is_already_logged(signed_in):
+    food.add_log(UID, **RICE)
+    body = client.post("/api/food/estimate", data={"text": "水煮馬鈴薯 200g", "kind": "meal"}).json()
+    assert body["mode"] == "add" and body["totals"]["kcal"] == 148

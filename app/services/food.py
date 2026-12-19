@@ -127,6 +127,75 @@ def drop_item(user_id: str, log_id: int, index: int) -> dict | None:
         return _dict(log)
 
 
+def _whole_entry_moves(user_id: str, changes: list[dict]) -> list[dict]:
+    """Every food of one entry moved to the same meal = the entry moves,
+    in one piece, instead of splitting into one entry per food."""
+    moves: dict[int, list[dict]] = {}
+    for c in changes:
+        if c.get("action") == "move" and c.get("index") is not None:
+            moves.setdefault(c.get("log_id"), []).append(c)
+    with db.get_session() as s:
+        whole = {}
+        for log_id, group in moves.items():
+            log = _own(s, user_id, log_id)
+            count = len(json.loads(log.items or "[]")) if log else 0
+            if count and {c["index"] for c in group} == set(range(count)) and len({c.get("slot") for c in group}) == 1:
+                whole[log_id] = group[0].get("slot")
+    rest = [c for c in changes if not (c.get("action") == "move" and c.get("log_id") in whole and c.get("index") is not None)]
+    return rest + [{"log_id": log_id, "index": None, "action": "move", "slot": slot} for log_id, slot in whole.items()]
+
+
+def apply_changes(user_id: str, changes: list[dict]) -> int:
+    """Edit what's already logged: move a food to another meal, change its
+    grams (its numbers scale with them), or remove it. Each change names a
+    food by entry id and position (`index` None = the whole entry). Grams
+    go first, then the rest from the last position back, so earlier
+    positions stay valid. Returns how many changes took."""
+    changes = _whole_entry_moves(user_id, changes)
+    done = 0
+    order = sorted(changes, key=lambda c: (c.get("action") != "grams", -(c.get("index") if c.get("index") is not None else -1)))
+    with db.get_session() as s:
+        for c in order:
+            log = _own(s, user_id, c.get("log_id"))
+            if log is None:
+                continue
+            items = json.loads(log.items or "[]")
+            i = c.get("index")
+            if i is not None and not 0 <= i < len(items):
+                continue
+            action = c.get("action")
+            if action == "grams" and i is not None and (c.get("grams") or 0) > 0 and items[i].get("grams"):
+                factor = c["grams"] / items[i]["grams"]
+                scaled = rounded({n: float(items[i].get(n) or 0) * factor for n in NUTRIENTS})
+                items[i] = {**items[i], **scaled, "grams": round(c["grams"]), "source": "model"}
+            elif action == "move" and c.get("slot") in SLOTS:
+                if i is None or len(items) <= 1:
+                    log.slot = c["slot"]
+                else:
+                    item = items.pop(i)
+                    s.add(FoodLog(
+                        user_id=user_id, day=log.day, eaten_at=log.eaten_at, text=item.get("name") or log.text,
+                        kind=log.kind, source=item.get("source") if item.get("source") in SOURCES else "model",
+                        slot=c["slot"], items=json.dumps([item], ensure_ascii=False),
+                        **_numbers(rounded({n: float(item.get(n) or 0) for n in NUTRIENTS})),
+                    ))
+            elif action == "remove":
+                if i is None or len(items) <= 1:
+                    s.delete(log)
+                    done += 1
+                    continue
+                items.pop(i)
+            else:
+                continue
+            log.items = json.dumps(items, ensure_ascii=False)
+            if items:
+                for n, v in totals(items).items():
+                    setattr(log, n, v)
+            done += 1
+        s.commit()
+    return done
+
+
 def delete_log(user_id: str, log_id: int) -> bool:
     with db.get_session() as s:
         log = _own(s, user_id, log_id)

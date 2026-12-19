@@ -1,4 +1,6 @@
 """Request shapes for the food log."""
+from typing import Literal
+
 from pydantic import BaseModel, StrictInt
 
 
@@ -22,6 +24,18 @@ class LogPatch(BaseModel):
     protein: float | None = None
     carbs: float | None = None
     fat: float | None = None
+
+
+class Change(BaseModel):
+    log_id: int
+    index: int | None = None
+    action: Literal["move", "grams", "remove"]
+    slot: str | None = None
+    grams: float | None = None
+
+
+class EditsWrite(BaseModel):
+    changes: list[Change]
 
 
 class TargetsWrite(BaseModel):
