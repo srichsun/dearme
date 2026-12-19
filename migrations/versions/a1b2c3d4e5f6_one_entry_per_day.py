@@ -152,7 +152,9 @@ def _fold_turns_into_days(bind) -> None:
 
     # The facts and their embeddings belonged to the turns that just went away.
     bind.execute(sa.text("DELETE FROM facts"))
-    bind.execute(sa.text("DELETE FROM langchain_pg_embedding"))
+    # LangChain creates this table on first use, so a fresh database has none.
+    if sa.inspect(bind).has_table("langchain_pg_embedding"):
+        bind.execute(sa.text("DELETE FROM langchain_pg_embedding"))
 
 
 def _drop_if_exists(bind, table: str, column: str) -> None:
