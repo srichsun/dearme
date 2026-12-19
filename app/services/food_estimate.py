@@ -16,6 +16,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
 from app.services import brand_lookup, chat_model, food, food_items, nutrition_db
+from app.models.food import SLOTS
 from app.services.nutrition_db import NUTRIENTS
 
 
@@ -54,6 +55,10 @@ class _Item(BaseModel):
 
 class _Estimate(BaseModel):
     items: list[_Item] = Field(default_factory=list)
+    slot: str | None = Field(
+        default=None,
+        description="breakfast, lunch, dinner or snack — only if the person says which meal this is; else empty",
+    )
     note: str = Field(default="", description="one short line on what was assumed")
 
 
@@ -156,7 +161,8 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None, saved: lis
     totals = food.totals(items)
     sources = {i["source"] for i in items}
     source = sources.pop() if len(sources) == 1 else ("mixed" if sources else "model")
-    return {"items": items, "totals": totals, "note": estimate.note, "source": source}
+    slot = estimate.slot if estimate.slot in SLOTS else food.slot_at()
+    return {"items": items, "totals": totals, "note": estimate.note, "source": source, "slot": slot}
 
 
 def estimate(text: str, photo: bytes | None = None, content_type: str = "image/jpeg", kind: str = "meal",

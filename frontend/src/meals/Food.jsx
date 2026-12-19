@@ -3,7 +3,7 @@ import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
 import { transcribe, useRecorder } from "../speech";
 import FoodReport from "./FoodReport";
-import { NUTRIENTS, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
+import { NUTRIENTS, SLOTS, bySlot, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
 import { appendSpoken } from "./flow";
 import { useLang } from "./i18n";
 
@@ -33,7 +33,6 @@ export default function Food() {
   const [editingTargets, setEditingTargets] = useState(false);
   const [targetDraft, setTargetDraft] = useState(null);
   const [view, setView] = useState("day"); // "day" | "report"
-  const [confirming, setConfirming] = useState(null);
   const [myFoods, setMyFoods] = useState(null); // null = closed
   const mealPhotoRef = useRef(null);
   const labelPhotoRef = useRef(null);
@@ -102,6 +101,7 @@ export default function Food() {
       source: est.source,
       items,
       photo_url: est.photo_url || null,
+      slot: est.slot,
     });
     setBusy(false);
     if (!ok) {
@@ -114,10 +114,10 @@ export default function Food() {
     load();
   }
 
-  async function remove(id) {
-    setConfirming(null);
-    const ok = await send(`/api/food/${id}`, "DELETE");
-    if (ok) load();
+  // One food out of a meal; an old entry with no breakdown goes whole.
+  async function removeFood(item) {
+    const path = item.index === null ? `/api/food/${item.logId}` : `/api/food/${item.logId}/items/${item.index}`;
+    if (await send(path, "DELETE")) load();
   }
 
   async function saveTargets() {
@@ -142,65 +142,6 @@ export default function Food() {
 
   return (
     <section className="screen">
-      {/* the day's bars */}
-      <div className="panel">
-        <div className="listhead">
-          <p className="qnum">{t("foodToday")}</p>
-          <span className="rowbtns">
-            <button type="button" className="clear" onClick={() => setView("report")}>{t("report")}</button>
-            <button type="button" className="clear" onClick={() => (myFoods ? setMyFoods(null) : openMyFoods())}>{t("myFoods")}</button>
-            <button
-              type="button"
-              className="clear"
-              onClick={() => {
-                setTargetDraft(day?.targets || {});
-                setEditingTargets((e) => !e);
-              }}
-            >
-              {t("targets")}
-            </button>
-          </span>
-        </div>
-        {day && !editingTargets && (
-          <div className="bars">
-            {NUTRIENTS.map((n) => {
-              const { pct, remaining } = progress(day.totals[n], day.targets[n]);
-              return (
-                <div className={"bar " + n} key={n}>
-                  <div className="barhead">
-                    <span>{t(n)}</span>
-                    <b>
-                      {Math.round(day.totals[n])}
-                      <small> / {day.targets[n]}{n === "kcal" ? "" : " g"}</small>
-                    </b>
-                  </div>
-                  <span className="track"><i style={{ width: `${pct * 100}%` }} /></span>
-                  <small className={"remain" + (remaining < 0 ? " over" : "")}>
-                    {remaining < 0 ? `${t("over")} ${-remaining}` : `${t("left")} ${remaining}`}
-                  </small>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {editingTargets && targetDraft && (
-          <div className="targets">
-            {NUTRIENTS.map((n) => (
-              <label key={n}>
-                <span>{t(n)}{n === "kcal" ? "" : " (g)"}</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={targetDraft[n] ?? ""}
-                  onChange={(e) => setTargetDraft((d) => ({ ...d, [n]: Number(e.target.value) }))}
-                />
-              </label>
-            ))}
-            <button type="button" className="primary" onClick={saveTargets}>{t("saveTargets")}</button>
-          </div>
-        )}
-      </div>
-
       {/* input */}
       <div className="panel">
         <div className="writer">
@@ -272,6 +213,13 @@ export default function Food() {
               ))}
             </ul>
             {est.note && <p className="hint">{est.note}</p>}
+            <div className="chips">
+              {SLOTS.map((slot) => (
+                <button type="button" key={slot} className={"chip" + (est.slot === slot ? " on" : "")} onClick={() => setEst((e) => ({ ...e, slot }))}>
+                  {t(slot)}
+                </button>
+              ))}
+            </div>
             <div className="qafoot">
               <button type="button" className="ghost" onClick={() => setEst((e) => scale(e, 0.75))}>{t("less")}</button>
               <button type="button" className="ghost" onClick={() => setEst((e) => scale(e, 1.5))}>{t("more")}</button>
@@ -280,6 +228,65 @@ export default function Food() {
                 {busy ? t("saving") : t("saveLog")}
               </button>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* the day's bars */}
+      <div className="panel">
+        <div className="listhead">
+          <p className="qnum">{t("foodToday")}</p>
+          <span className="rowbtns">
+            <button type="button" className="clear" onClick={() => setView("report")}>{t("report")}</button>
+            <button type="button" className="clear" onClick={() => (myFoods ? setMyFoods(null) : openMyFoods())}>{t("myFoods")}</button>
+            <button
+              type="button"
+              className="clear"
+              onClick={() => {
+                setTargetDraft(day?.targets || {});
+                setEditingTargets((e) => !e);
+              }}
+            >
+              {t("targets")}
+            </button>
+          </span>
+        </div>
+        {day && !editingTargets && (
+          <div className="bars">
+            {NUTRIENTS.map((n) => {
+              const { pct, remaining } = progress(day.totals[n], day.targets[n]);
+              return (
+                <div className={"bar " + n} key={n}>
+                  <div className="barhead">
+                    <span>{t(n)}</span>
+                    <b>
+                      {Math.round(day.totals[n])}
+                      <small> / {day.targets[n]}{n === "kcal" ? "" : " g"}</small>
+                    </b>
+                  </div>
+                  <span className="track"><i style={{ width: `${pct * 100}%` }} /></span>
+                  <small className={"remain" + (remaining < 0 ? " over" : "")}>
+                    {remaining < 0 ? `${t("over")} ${-remaining}` : `${t("left")} ${remaining}`}
+                  </small>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {editingTargets && targetDraft && (
+          <div className="targets">
+            {NUTRIENTS.map((n) => (
+              <label key={n}>
+                <span>{t(n)}{n === "kcal" ? "" : " (g)"}</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={targetDraft[n] ?? ""}
+                  onChange={(e) => setTargetDraft((d) => ({ ...d, [n]: Number(e.target.value) }))}
+                />
+              </label>
+            ))}
+            <button type="button" className="primary" onClick={saveTargets}>{t("saveTargets")}</button>
           </div>
         )}
       </div>
@@ -306,34 +313,36 @@ export default function Food() {
         </div>
       )}
 
-      {/* the day's entries */}
-      {day && day.logs.length === 0 ? (
-        <p className="hint centred">{t("nothingToday")}</p>
-      ) : (
-        <ul className="meallist">
-          {(day?.logs || []).map((l) => (
-            <li className="panel foodlog" key={l.id}>
+      {/* the day as four meals */}
+      {day && (
+        <div className="meallist">
+          {Object.entries(bySlot(day.logs)).map(([slot, meal]) => (
+            <div className="panel foodlog" key={slot}>
               <div className="foodhead">
-                <span className="starnum">{new Date(l.eaten_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                <b>{Math.round(l.kcal)}</b> <small>kcal</small>
-                <em className={"src " + l.source}>{sourceLabel(l.source)}</em>
+                <b>{t(slot)}</b>
+                <span>{meal.totals.kcal} <small>kcal</small></span>
               </div>
-              <p className="foodtext">{l.text}</p>
-              <p className="foodmacros">P {Math.round(l.protein)} · C {Math.round(l.carbs)} · F {Math.round(l.fat)}</p>
-              {l.photo_url && <img className="foodphoto" src={l.photo_url} alt="" loading="lazy" />}
-              <div className="cardactions">
-                {confirming === l.id ? (
-                  <>
-                    <button type="button" className="danger" onClick={() => remove(l.id)}>{t("confirmDel")}</button>
-                    <button type="button" className="ghost" onClick={() => setConfirming(null)}>{t("cancel")}</button>
-                  </>
-                ) : (
-                  <button type="button" className="ghost" onClick={() => setConfirming(l.id)}>{t("del")}</button>
-                )}
-              </div>
-            </li>
+              {meal.items.length === 0 ? (
+                <p className="hint">—</p>
+              ) : (
+                <>
+                  <p className="foodmacros">P {meal.totals.protein} · C {meal.totals.carbs} · F {meal.totals.fat}</p>
+                  <ul className="mealitems">
+                    {meal.items.map((i) => (
+                      <li key={`${i.logId}-${i.index}`}>
+                        <span>
+                          {i.name}{i.grams ? <small> {i.grams} g</small> : null}
+                          <small className="foodmacros"> {Math.round(i.kcal)} kcal · P {Math.round(i.protein)} · C {Math.round(i.carbs)} · F {Math.round(i.fat)}</small>
+                        </span>
+                        <button type="button" className="habitdel" aria-label={t("del")} onClick={() => removeFood(i)}>×</button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

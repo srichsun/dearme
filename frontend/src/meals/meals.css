@@ -724,6 +724,13 @@ body.meals-body { background: #0d0e10; }
   white-space: pre-wrap;
   animation: splashrise 0.8s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.splash .splashgoal {
+  font-family: "Cormorant Garamond", "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(3rem, 14vw, 5rem);
+  letter-spacing: 0.01em;
+}
 .splashgoal.empty { color: #6c717a; font-weight: 500; font-size: 1.1rem; }
 .splashhint { margin: 1rem 0 0; color: #6c717a; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.68rem; letter-spacing: 0.14em; }
 @keyframes splashin { from { opacity: 0; } to { opacity: 1; } }
@@ -757,3 +764,11 @@ body.meals-body { background: #0d0e10; }
 .balanceline { margin: 0.5rem 0 0; font-size: 0.85rem; }
 .balanceline.up { color: #ffb340; }
 .balanceline.down { color: #8aa4c8; }
+
+/* --- the day as four meals ------------------------------------------------- */
+
+.mealitems { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.mealitems li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.mealitems li > span { display: grid; }
+.mealitems li > span::before { content: "• "; }
+.foodlog .foodhead { display: flex; justify-content: space-between; align-items: baseline; }

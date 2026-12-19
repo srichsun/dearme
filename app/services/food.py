@@ -1,12 +1,12 @@
 """The food log: what was eaten each day, the day's targets, the report."""
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
 from app.core import clock, db
 from app.models import FoodLog, NutritionTarget
-from app.models.food import KINDS, SOURCES
+from app.models.food import KINDS, SLOTS, SOURCES
 from app.services import food_items
 from app.services.nutrition_db import NUTRIENTS, rounded
 DEFAULT_TARGET = {"kcal": 2500, "protein": 160, "carbs": 280, "fat": 80}
@@ -14,6 +14,18 @@ DEFAULT_TARGET = {"kcal": 2500, "protein": 160, "carbs": 280, "fat": 80}
 
 class FoodError(ValueError):
     pass
+
+
+def slot_at(when: datetime | None = None) -> str:
+    """The meal a time of day suggests, in Taiwan time."""
+    hour = (when or datetime.now(clock.TZ)).astimezone(clock.TZ).hour
+    if 4 <= hour < 11:
+        return "breakfast"
+    if 11 <= hour < 15:
+        return "lunch"
+    if 17 <= hour < 22:
+        return "dinner"
+    return "snack"
 
 
 def _dict(log: FoodLog) -> dict:
@@ -24,6 +36,7 @@ def _dict(log: FoodLog) -> dict:
         "text": log.text,
         "photo_url": log.photo_url,
         "kind": log.kind,
+        "slot": log.slot or slot_at(log.eaten_at),
         "kcal": log.kcal, "protein": log.protein, "carbs": log.carbs, "fat": log.fat,
         "items": json.loads(log.items or "[]"),
         "source": log.source,
@@ -42,7 +55,7 @@ def _numbers(values: dict) -> dict:
 
 
 def add_log(user_id: str, *, text: str, kcal, protein, carbs, fat, kind="meal", items=None,
-            source="model", photo_url=None, meal_id=None, day: date | None = None) -> dict:
+            source="model", photo_url=None, meal_id=None, day: date | None = None, slot: str | None = None) -> dict:
     text = (text or "").strip()
     if not text:
         raise FoodError("Say what was eaten")
@@ -50,10 +63,12 @@ def add_log(user_id: str, *, text: str, kcal, protein, carbs, fat, kind="meal", 
         raise FoodError(f"Unknown kind {kind!r}")
     if source not in SOURCES:
         raise FoodError(f"Unknown source {source!r}")
+    if slot is not None and slot not in SLOTS:
+        raise FoodError(f"Unknown slot {slot!r}")
     numbers = _numbers({"kcal": kcal, "protein": protein, "carbs": carbs, "fat": fat})
     with db.get_session() as s:
         log = FoodLog(
-            user_id=user_id, day=day or clock.today(), text=text, kind=kind, source=source,
+            user_id=user_id, day=day or clock.today(), text=text, kind=kind, source=source, slot=slot or slot_at(),
             items=json.dumps(items or [], ensure_ascii=False), photo_url=photo_url, meal_id=meal_id,
             **numbers,
         )
@@ -92,6 +107,26 @@ def update_log(user_id: str, log_id: int, **changes) -> dict | None:
         return _dict(log)
 
 
+def drop_item(user_id: str, log_id: int, index: int) -> dict | None:
+    """Take one item out of an entry; its numbers become the rest's sum.
+    The entry goes when its last item does. None if there is no such item."""
+    with db.get_session() as s:
+        log = _own(s, user_id, log_id)
+        items = json.loads(log.items or "[]") if log else []
+        if not 0 <= index < len(items):
+            return None
+        items.pop(index)
+        if not items:
+            s.delete(log)
+            s.commit()
+            return {"deleted": log_id}
+        log.items = json.dumps(items, ensure_ascii=False)
+        for n, v in totals(items).items():
+            setattr(log, n, v)
+        s.commit()
+        return _dict(log)
+
+
 def delete_log(user_id: str, log_id: int) -> bool:
     with db.get_session() as s:
         log = _own(s, user_id, log_id)
@@ -103,7 +138,7 @@ def delete_log(user_id: str, log_id: int) -> bool:
 
 
 def totals(logs: list[dict]) -> dict:
-    return rounded({n: sum(x[n] for x in logs) for n in NUTRIENTS})
+    return rounded({n: sum(float(x.get(n) or 0) for x in logs) for n in NUTRIENTS})
 
 
 def day_logs(user_id: str, day: date) -> list[dict]:

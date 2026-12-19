@@ -76,3 +76,19 @@ export function cleanItems(items) {
     return out;
   });
 }
+
+export const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
+
+// A day's entries as four meals: each a flat list of the foods eaten and
+// their totals. Every food remembers its entry and position so it can be
+// removed alone; an old entry with no breakdown shows as one line.
+export function bySlot(logs) {
+  const out = Object.fromEntries(SLOTS.map((s) => [s, { items: [], totals: sumItems([]) }]));
+  for (const l of logs || []) {
+    const meal = out[l.slot] || out.snack;
+    const items = l.items?.length ? l.items : [{ name: l.text, kcal: l.kcal, protein: l.protein, carbs: l.carbs, fat: l.fat }];
+    items.forEach((it, index) => meal.items.push({ ...it, logId: l.id, index: l.items?.length ? index : null }));
+  }
+  for (const s of SLOTS) out[s].totals = sumItems(out[s].items);
+  return out;
+}

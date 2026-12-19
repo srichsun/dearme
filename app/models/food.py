@@ -8,6 +8,7 @@ from app.models.base import Base, now
 
 KINDS = ("meal", "label")  # a plate described/photographed, or a nutrition label read
 SOURCES = ("tfnd", "model", "label", "brand", "saved", "mixed")
+SLOTS = ("breakfast", "lunch", "dinner", "snack")
 
 
 class FoodLog(Base):
@@ -24,6 +25,7 @@ class FoodLog(Base):
     text: Mapped[str] = mapped_column(Text)
     photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     kind: Mapped[str] = mapped_column(String(16), default="meal")
+    slot: Mapped[str | None] = mapped_column(String(16), nullable=True)  # one of SLOTS; old rows go by the hour
     kcal: Mapped[float] = mapped_column(Float)
     protein: Mapped[float] = mapped_column(Float)
     carbs: Mapped[float] = mapped_column(Float)

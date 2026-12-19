@@ -180,3 +180,40 @@ def test_the_reason_reaches_the_screen(signed_in, monkeypatch):
 
     assert route.explain(TimeoutError("Request timed out")).startswith("模型回應逾時")
     assert route.explain(ValueError("something odd\nmore")) == "ValueError: something odd"
+
+
+def test_slot_follows_the_hour_in_taiwan():
+    from datetime import datetime
+
+    at = lambda h: datetime(2026, 12, 19, h, 0, tzinfo=clock.TZ)  # noqa: E731
+    assert [food.slot_at(at(h)) for h in (7, 12, 16, 19, 23)] == ["breakfast", "lunch", "snack", "dinner", "snack"]
+
+
+def test_a_log_keeps_the_slot_it_was_given(sqlite_db):
+    a = food.add_log("u1", **RICE, slot="breakfast")
+    assert a["slot"] == "breakfast"
+    assert food.add_log("u1", **RICE)["slot"] in ("breakfast", "lunch", "dinner", "snack")
+    with pytest.raises(FoodError):
+        food.add_log("u1", **RICE, slot="brunch")
+
+
+def test_dropping_an_item_recounts_the_entry_and_the_last_one_removes_it(sqlite_db):
+    items = [
+        {"name": "香蕉", "kcal": 100, "protein": 1, "carbs": 25, "fat": 0.3},
+        {"name": "水煮蛋", "kcal": 150, "protein": 12, "carbs": 1, "fat": 10},
+    ]
+    a = food.add_log("u1", text="早餐", kcal=250, protein=13, carbs=26, fat=10.3, items=items, slot="breakfast")
+    left = food.drop_item("u1", a["id"], 0)
+    assert [i["name"] for i in left["items"]] == ["水煮蛋"]
+    assert (left["kcal"], left["protein"]) == (150, 12)
+    assert food.drop_item("u1", a["id"], 5) is None
+    assert food.drop_item("someone-else", a["id"], 0) is None
+    assert food.drop_item("u1", a["id"], 0) == {"deleted": a["id"]}
+    assert food.day_logs("u1", clock.today()) == []
+
+
+def test_an_estimate_says_which_meal(monkeypatch):
+    est = food_estimate._Estimate(items=[], slot="lunch")
+    assert food_estimate.check(est, "meal")["slot"] == "lunch"
+    est = food_estimate._Estimate(items=[], slot="brunch")
+    assert food_estimate.check(est, "meal")["slot"] in ("breakfast", "lunch", "dinner", "snack")

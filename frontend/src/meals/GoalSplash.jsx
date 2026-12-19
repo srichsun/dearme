@@ -19,7 +19,7 @@ export default function GoalSplash({ onDone }) {
 
   return (
     <div className={"splash" + (leaving ? " leaving" : "")} onClick={leave} role="button" tabIndex={0}>
-      <p className="splashgoal">60</p>
+      <p className="splashgoal">Be Sexy</p>
     </div>
   );
 }

@@ -13,6 +13,7 @@ class LogWrite(BaseModel):
     items: list[dict] = []
     photo_url: str | None = None
     meal_id: int | None = None
+    slot: str | None = None
 
 
 class LogPatch(BaseModel):

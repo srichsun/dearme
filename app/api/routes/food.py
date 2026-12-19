@@ -104,6 +104,14 @@ def update_log(log_id: int, req: LogPatch, uid: CurrentUid):
     return log
 
 
+@router.delete("/{log_id}/items/{index}")
+def drop_item(log_id: int, index: int, uid: CurrentUid):
+    out = food.drop_item(uid, log_id, index)
+    if out is None:
+        raise HTTPException(status_code=404, detail="No such item")
+    return out
+
+
 @router.delete("/{log_id}")
 def delete_log(log_id: int, uid: CurrentUid):
     if not food.delete_log(uid, log_id):

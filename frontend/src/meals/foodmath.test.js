@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanItems, dropItem, editItem, progress, scale, sumItems } from "./foodmath";
+import { bySlot, cleanItems, dropItem, editItem, progress, scale, sumItems } from "./foodmath";
 
 const est = {
   items: [{ name: "白飯", grams: 200, kcal: 280, protein: 5, carbs: 62, fat: 0.5 }],
@@ -58,5 +58,22 @@ describe("editing items", () => {
     const cleaned = cleanItems([{ name: "x", grams: "", kcal: "12.5", protein: "abc", carbs: 1, fat: "0" }]);
     expect(cleaned[0]).toMatchObject({ grams: 0, kcal: 12.5, protein: 0, carbs: 1, fat: 0 });
     expect(sumItems(cleaned).kcal).toBe(13);
+  });
+});
+
+describe("bySlot", () => {
+  it("lists each meal's foods with totals, and keeps where each came from", () => {
+    const logs = [
+      { id: 1, slot: "breakfast", text: "早餐", items: [
+        { name: "香蕉", kcal: 100, protein: 1, carbs: 25, fat: 0.3 },
+        { name: "蛋", kcal: 150, protein: 12, carbs: 1, fat: 10 },
+      ] },
+      { id: 2, slot: "dinner", text: "雞胸", items: [], kcal: 250, protein: 45, carbs: 0, fat: 5 },
+    ];
+    const m = bySlot(logs);
+    expect(m.breakfast.items.map((i) => [i.name, i.logId, i.index])).toEqual([["香蕉", 1, 0], ["蛋", 1, 1]]);
+    expect(m.breakfast.totals).toEqual({ kcal: 250, protein: 13, carbs: 26, fat: 10.3 });
+    expect(m.dinner.items).toEqual([{ name: "雞胸", kcal: 250, protein: 45, carbs: 0, fat: 5, logId: 2, index: null }]);
+    expect(m.lunch.items).toEqual([]);
   });
 });
