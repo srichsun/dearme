@@ -6,7 +6,6 @@ previous reading is carried forward, that the energy ratings go in alongside
 the writing, that the streamed text is split back into sections, and that
 nothing rebuilds it unless asked.
 """
-from datetime import date
 
 import pytest
 
