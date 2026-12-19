@@ -174,7 +174,15 @@ export default function Food() {
       {/* input */}
       <div className="panel">
         <div className="writer">
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("foodPh")} />
+          {/* While recording, the live words show in the box itself; the
+              transcriber's text replaces them when the recording stops. */}
+          <textarea
+            rows={3}
+            value={recorder.recording ? appendSpoken(text, live.caption) : text}
+            readOnly={recorder.recording}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("foodPh")}
+          />
           <button
             type="button"
             className={"mic" + (recorder.recording ? " on" : "")}
@@ -187,7 +195,6 @@ export default function Food() {
             {recorder.recording ? <StopIcon /> : <MicIcon />}
           </button>
         </div>
-        {recorder.recording && live.caption && <p className="livecaption">{live.caption}</p>}
         {listening && <p className="hint">{t("listening")}</p>}
         <div className="photorow">
           {/* One button: the model tells a plate from a nutrition label. No

@@ -775,5 +775,3 @@ body.meals-body { background: #0d0e10; }
 .mealitems li > span { display: grid; }
 .mealitems li > span::before { content: "• "; }
 .foodlog .foodhead { display: flex; justify-content: space-between; align-items: baseline; }
-
-.livecaption { margin: 0.4rem 0 0; color: #c9ccd2; font-size: 1rem; line-height: 1.4; }
