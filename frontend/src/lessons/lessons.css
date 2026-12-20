@@ -29,7 +29,7 @@ body.lessons-body {
 .l-count { font-variant-numeric: tabular-nums; letter-spacing: 0.2em; color: #555; font-size: 0.75rem; }
 
 .l-toc { display: flex; flex-direction: column; padding: 0.5rem 0; margin-top: 0.75rem; border-top: 1px solid #222; border-bottom: 1px solid #222; }
-.l-toc button { font: inherit; font-size: 0.95rem; text-align: left; border: 0; background: none; padding: 0.6rem 0; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; color: #bbb; }
+.l-toc button { font: inherit; font-size: 0.95rem; text-align: center; border: 0; background: none; padding: 0.6rem 0; cursor: pointer; display: flex; justify-content: center; gap: 0.75rem; color: #bbb; }
 .l-toc button:hover { color: #fff; }
 .l-toc hr { border: 0; border-top: 1px solid #222; width: 100%; }
 
@@ -38,21 +38,22 @@ body.lessons-body {
 .l-cover h1 { font-size: 2rem; font-weight: 300; letter-spacing: 0.02em; margin: 0 0 0.5rem; }
 .l-cover .l-btn { margin-top: 2rem; }
 
-.l-quote { margin: 0; font-size: clamp(1.3rem, 4.5vw, 1.75rem); font-weight: 300; line-height: 1.6; }
+.l-quote { margin: 0; text-align: center; font-size: clamp(1.3rem, 4.5vw, 1.75rem); font-weight: 300; line-height: 1.6; }
 .l-quote p { margin: 0 0 0.7em; }
 .l-quote s { color: #555; }
 
+.l-list { text-align: center; }
 .l-list h2 { font-weight: 300; font-size: 1.5rem; margin: 0 0 1.5rem; }
 .l-list ul { list-style: none; padding: 0; margin: 0 0 1rem; }
 .l-list li { padding: 0.65rem 0; border-bottom: 1px solid #1a1a1a; line-height: 1.5; font-size: 1.02rem; font-weight: 300; }
-.l-check { cursor: pointer; display: flex; gap: 0.85rem; align-items: flex-start; user-select: none; }
+.l-check { cursor: pointer; display: flex; justify-content: center; gap: 0.85rem; align-items: flex-start; user-select: none; }
 .l-box { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.3rem; border: 1px solid #777; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; }
 .l-check.done { color: #555; text-decoration: line-through; }
 .l-check.done .l-box { background: #f2f2f2; color: #000; border-color: #f2f2f2; text-decoration: none; }
 
 .l-editor { display: flex; flex-direction: column; gap: 0.9rem; }
 .l-editor input, .l-editor textarea {
-  font: inherit; font-size: 1rem; padding: 0.7rem 0; border: 0; border-bottom: 1px solid #333; border-radius: 0; background: none; color: inherit; outline: none;
+  font: inherit; text-align: center; font-size: 1rem; padding: 0.7rem 0; border: 0; border-bottom: 1px solid #333; border-radius: 0; background: none; color: inherit; outline: none;
 }
 .l-editor input:focus, .l-editor textarea:focus { border-bottom-color: #f2f2f2; }
 .l-nav { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-bottom: env(safe-area-inset-bottom); }
