@@ -59,7 +59,22 @@ export function sumItems(items) {
 // One field of one item changed by hand: keep the text as typed (so "" and
 // "0." survive), mark the item as edited, recompute totals.
 export function editItem(est, index, field, value) {
-  const items = est.items.map((it, i) => (i === index ? { ...it, [field]: value, source: "model", matched: null } : it));
+  const items = est.items.map((it, i) => (i === index ? { ...it, [field]: value, base: undefined, source: "model", matched: null } : it));
+  return { ...est, items, totals: sumItems(items), source: "mixed" };
+}
+
+// New grams for one item: its numbers scale from the first figures it had,
+// so typing 1 → 15 → 150 doesn't pile up rounding. Blank keeps the numbers.
+export function editGrams(est, index, value) {
+  const items = est.items.map((it, i) => {
+    if (i !== index) return it;
+    const base = it.base || it;
+    const g = Number(value);
+    if (value === "" || !(g > 0) || !(Number(base.grams) > 0)) return { ...it, grams: value, base };
+    const out = { ...it, grams: value, base, source: "model", matched: null };
+    for (const n of NUTRIENTS) out[n] = roundNutrient(n, (Number(base[n]) || 0) * (g / Number(base.grams)));
+    return out;
+  });
   return { ...est, items, totals: sumItems(items), source: "mixed" };
 }
 
@@ -71,7 +86,7 @@ export function dropItem(est, index) {
 // Numbers for saving: every item field a real number.
 export function cleanItems(items) {
   return (items || []).map((it) => {
-    const out = { ...it };
+    const { base, ...out } = it;
     for (const n of [...NUTRIENTS, "grams"]) out[n] = Number(it[n]) || 0;
     return out;
   });

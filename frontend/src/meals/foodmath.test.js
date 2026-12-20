@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bySlot, shiftDay, cleanItems, dropItem, editItem, progress, scale, sumItems } from "./foodmath";
+import { bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, progress, scale, sumItems } from "./foodmath";
 
 const est = {
   items: [{ name: "白飯", grams: 200, kcal: 280, protein: 5, carbs: 62, fat: 0.5 }],
@@ -46,6 +46,16 @@ describe("editing items", () => {
     const blank = editItem(two, 0, "carbs", "");
     expect(blank.totals.carbs).toBe(5);
     expect(blank.items[0].carbs).toBe("");
+  });
+
+  it("scales an item's numbers with new grams, from its first figures", () => {
+    let e = editGrams(two, 0, "1");
+    e = editGrams(e, 0, "15");
+    e = editGrams(e, 0, "150");
+    expect(e.items[0]).toMatchObject({ grams: "150", kcal: 59, protein: 1.4, carbs: 12.3, fat: 0.6 });
+    expect(e.totals.kcal).toBe(79);
+    expect(editGrams(e, 0, "").items[0].kcal).toBe(59);
+    expect(cleanItems(e.items)[0].base).toBeUndefined();
   });
 
   it("drops an item and re-sums", () => {

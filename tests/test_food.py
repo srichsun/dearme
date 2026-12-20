@@ -316,3 +316,15 @@ def test_the_food_day_turns_over_at_midnight_in_taiwan():
     assert food.today(datetime(2026, 12, 19, 23, 59, tzinfo=clock.TZ)) == date(2026, 12, 19)
     assert food.today(datetime(2026, 12, 20, 0, 1, tzinfo=clock.TZ)) == date(2026, 12, 20)
     assert food.today(datetime(2026, 12, 19, 16, 1, tzinfo=timezone.utc)) == date(2026, 12, 20)  # UTC 16:01 = Taipei 00:01
+
+
+def test_changing_grams_scales_that_food_and_the_entry_totals(sqlite_db):
+    log = food.add_log("u1", text="午餐", kcal=530, protein=50, carbs=62, fat=5.5, items=[
+        {"name": "白飯", "grams": 200, "kcal": 280, "protein": 5, "carbs": 62, "fat": 0.5, "source": "tfnd"},
+        {"name": "雞胸", "grams": 150, "kcal": 250, "protein": 45, "carbs": 0, "fat": 5, "source": "tfnd"},
+    ])
+    assert food.apply_changes("u1", [{"log_id": log["id"], "index": 0, "action": "grams", "grams": 100}]) == 1
+    after = food.day_logs("u1", food.today())[0]
+    assert after["items"][0]["grams"] == 100 and after["items"][0]["kcal"] == 140
+    assert after["kcal"] == 390
+    assert food.apply_changes("u2", [{"log_id": log["id"], "index": 0, "action": "grams", "grams": 50}]) == 0

@@ -687,6 +687,7 @@ body.meals-body { background: #0d0e10; }
 .estitems.editable li:first-child { border-top: none; }
 .itemhead { display: flex; align-items: center; gap: 0.5rem; }
 .itemname { flex: 1; color: var(--ink); }
+.gramsin { width: 3.2em; font: inherit; font-size: 0.85em; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--edge); border-radius: 4px; background: transparent; color: inherit; }
 .itemnums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
 .itemnums label { display: grid; gap: 0.1rem; font-family: var(--mono); font-size: 0.66rem; color: var(--ink-faint); letter-spacing: 0.06em; }
 .itemnums input { width: 100%; border: 1px solid var(--edge-strong); border-radius: 4px; background: var(--well); color: var(--ink); padding: 0.35rem 0.3rem; font-family: var(--mono); font-size: 0.9rem; text-align: center; }

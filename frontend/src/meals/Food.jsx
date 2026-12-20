@@ -3,7 +3,7 @@ import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
 import { transcribe, useLiveCaption, useRecorder } from "../speech";
 import FoodReport from "./FoodReport";
-import { NUTRIENTS, SLOTS, bySlot, shiftDay, cleanItems, dropItem, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
+import { NUTRIENTS, SLOTS, bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
 import { appendSpoken } from "./flow";
 import { useLang } from "./i18n";
 
@@ -166,6 +166,15 @@ export default function Food() {
     load();
   }
 
+  // New grams for a logged food; the server scales its numbers.
+  async function changeGrams(item, value) {
+    const grams = Number(value);
+    if (!(grams > 0) || grams === Number(item.grams)) return;
+    const ok = await send("/api/food/edits", "POST", { changes: [{ log_id: item.logId, index: item.index, action: "grams", grams }] });
+    if (!ok) setError(t("saveFailed"));
+    load();
+  }
+
   // One food out of a meal; an old entry with no breakdown goes whole.
   async function removeFood(item) {
     const path = item.index === null ? `/api/food/${item.logId}` : `/api/food/${item.logId}/items/${item.index}`;
@@ -274,7 +283,18 @@ export default function Food() {
               {est.items.map((i, idx) => (
                 <li key={idx}>
                   <div className="itemhead">
-                    <span className="itemname">{i.name} <small>{i.grams} g</small></span>
+                    <span className="itemname">
+                      {i.name}{" "}
+                      <input
+                        className="gramsin"
+                        type="text"
+                        inputMode="decimal"
+                        aria-label="g"
+                        value={i.grams}
+                        onChange={(e) => setEst((est0) => editGrams(est0, idx, e.target.value))}
+                      />
+                      <small> g</small>
+                    </span>
                     <em className={"src " + i.source}>{sourceLabel(i.source)}</em>
                     <button type="button" className="habitdel" aria-label={t("del")} onClick={() => setEst((e) => dropItem(e, idx))}>×</button>
                   </div>
@@ -417,7 +437,22 @@ export default function Food() {
                     {meal.items.map((i) => (
                       <li key={`${i.logId}-${i.index}`}>
                         <span>
-                          {i.name}{i.grams ? <small> {i.grams} g</small> : null}
+                          {i.name}
+                          {i.grams && i.index !== null ? (
+                            <small>
+                              {" "}
+                              <input
+                                key={`${i.logId}-${i.index}-${i.grams}`}
+                                className="gramsin"
+                                type="text"
+                                inputMode="decimal"
+                                aria-label="g"
+                                defaultValue={i.grams}
+                                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                                onBlur={(e) => changeGrams(i, e.target.value)}
+                              />{" "}g
+                            </small>
+                          ) : i.grams ? <small> {i.grams} g</small> : null}
                           <small className="foodmacros"> {Math.round(i.kcal)} kcal · P {Math.round(i.protein)} · C {Math.round(i.carbs)} · F {Math.round(i.fat)}</small>
                         </span>
                         <button type="button" className="habitdel" aria-label={t("del")} onClick={() => removeFood(i)}>×</button>
