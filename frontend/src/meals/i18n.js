@@ -188,7 +188,7 @@ export const STRINGS = {
   badUrl: { zh: "要是 http:// 或 https:// 開頭的網址。", en: "It needs to be a web address starting with http:// or https://." },
   watch: { zh: "▶ 看影片", en: "▶ Watch" },
   clearOne: { zh: "清除", en: "Clear" },
-  listening: { zh: "聽寫中…", en: "Transcribing…" },
+  listening: { zh: "轉文字中", en: "Transcribing" },
   stop: { zh: "停止", en: "Stop" },
   speak: { zh: "用講的", en: "Say it" },
   starsLabel: { zh: "幾顆星", en: "How many stars" },

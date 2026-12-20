@@ -160,11 +160,51 @@ export function useSpeech() {
   return { play, stop, speakingIdx, loadingIdx };
 }
 
+// Loudness of one buffer of samples (0..1, root mean square).
+export function rms(samples) {
+  if (!samples?.length) return 0;
+  let sum = 0;
+  for (const v of samples) sum += v * v;
+  return Math.sqrt(sum / samples.length);
+}
+
+// Silence watcher state, advanced one reading at a time: it arms once the
+// person has started speaking, and fires after `silenceMs` of quiet.
+export function silenceStep(state, level, now, { threshold = 0.02, silenceMs = 1500 } = {}) {
+  if (level >= threshold) return { spoke: true, quietSince: null, stop: false };
+  if (!state.spoke) return { ...state, stop: false };
+  const quietSince = state.quietSince ?? now;
+  return { spoke: true, quietSince, stop: now - quietSince >= silenceMs };
+}
+
 // Recording from the microphone. onClip receives the finished blob.
-export function useRecorder(onClip) {
+// With `stopAfterSilence` (ms), recording ends by itself once the person
+// has spoken and then gone quiet that long — no second tap needed.
+export function useRecorder(onClip, { stopAfterSilence = 0 } = {}) {
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const watchRef = useRef(null);
   const [recording, setRecording] = useState(false);
+
+  function watchForSilence(stream, rec) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    let state = { spoke: false, quietSince: null };
+    const timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(buf);
+      state = silenceStep(state, rms(buf), performance.now(), { silenceMs: stopAfterSilence });
+      if (state.stop && rec.state === "recording") rec.stop();
+    }, 100);
+    watchRef.current = () => {
+      clearInterval(timer);
+      ctx.close().catch(() => {});
+    };
+  }
 
   async function toggle() {
     if (recording) {
@@ -176,6 +216,8 @@ export function useRecorder(onClip) {
     chunksRef.current = [];
     rec.ondataavailable = (e) => chunksRef.current.push(e.data);
     rec.onstop = () => {
+      watchRef.current?.();
+      watchRef.current = null;
       stream.getTracks().forEach((t) => t.stop()); // release the mic
       setRecording(false);
       // Ask the recorder what it actually produced rather than assuming: Chrome
@@ -186,6 +228,7 @@ export function useRecorder(onClip) {
     recorderRef.current = rec;
     rec.start();
     setRecording(true);
+    if (stopAfterSilence) watchForSilence(stream, rec);
   }
 
   return { recording, toggle };
@@ -213,7 +256,12 @@ export function captionFrom(results) {
 // recognition, `supported` is false and nothing is shown.
 export function useLiveCaption(lang = "zh-TW") {
   const recRef = useRef(null);
-  const [caption, setCaption] = useState("");
+  const latestRef = useRef(""); // for callbacks made before the words came in
+  const [caption, setCaptionState] = useState("");
+  const setCaption = (text) => {
+    latestRef.current = text;
+    setCaptionState(text);
+  };
   const Recognition = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   function start() {
@@ -236,11 +284,12 @@ export function useLiveCaption(lang = "zh-TW") {
     }
   }
 
+  // Stops listening but keeps the words up, so they stay on screen while
+  // the transcriber works; clear() takes them down.
   function stop() {
     recRef.current?.stop();
     recRef.current = null;
-    setCaption("");
   }
 
-  return { caption, start, stop, supported: Boolean(Recognition) };
+  return { caption, latest: () => latestRef.current, start, stop, clear: () => setCaption(""), supported: Boolean(Recognition) };
 }

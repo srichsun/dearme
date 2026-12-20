@@ -65,18 +65,22 @@ export default function Food() {
     setViewDay(today && next >= today ? null : next);
   }
 
-  const recorder = useRecorder(async (blob) => {
-    live.stop();
-    setListening(true);
-    try {
-      const heard = await transcribe(blob);
-      setText((prev) => appendSpoken(prev, heard));
-    } catch {
-      /* the box is still there */
-    } finally {
-      setListening(false);
-    }
-  });
+  const recorder = useRecorder(
+    async (blob) => {
+      live.stop();
+      setListening(true);
+      try {
+        const heard = await transcribe(blob);
+        setText((prev) => appendSpoken(prev, heard || live.latest()));
+      } catch {
+        setText((prev) => appendSpoken(prev, live.latest())); // keep what the preview heard
+      } finally {
+        live.clear();
+        setListening(false);
+      }
+    },
+    { stopAfterSilence: 1500 },
+  );
 
   // Free the preview's memory whenever the photo is replaced or cleared.
   useEffect(() => () => photo && URL.revokeObjectURL(photo.preview), [photo]);
@@ -206,14 +210,15 @@ export default function Food() {
               transcriber's text replaces them when the recording stops. */}
           <textarea
             rows={3}
-            value={recorder.recording ? appendSpoken(text, live.caption) : text}
-            readOnly={recorder.recording}
+            value={recorder.recording || listening ? appendSpoken(text, live.caption) : text}
+            readOnly={recorder.recording || listening}
             onChange={(e) => setText(e.target.value)}
             placeholder={t("foodPh")}
           />
           <button
             type="button"
-            className={"mic" + (recorder.recording ? " on" : "")}
+            className={"mic" + (recorder.recording ? " on" : "") + (listening ? " busy" : "")}
+            disabled={listening}
             onClick={() => {
               if (!recorder.recording) live.start();
               recorder.toggle();
@@ -223,7 +228,7 @@ export default function Food() {
             {recorder.recording ? <StopIcon /> : <MicIcon />}
           </button>
         </div>
-        {listening && <p className="hint">{t("listening")}</p>}
+        {listening && <p className="hint working">{t("listening")}<span className="dots"><i /><i /><i /></span></p>}
         <div className="photorow">
           {/* One button: the model tells a plate from a nutrition label. No
               `capture`, so iOS offers camera, library, or a file. */}
