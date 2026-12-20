@@ -102,11 +102,11 @@ export default function MealsApp() {
         </button>
       </header>
       <nav className="switch">
-        <button className={screen === "meals" ? "on" : ""} onClick={() => setScreen("meals")}>
-          {t("tabMeals")}
-        </button>
         <button className={screen === "food" ? "on" : ""} onClick={() => setScreen("food")}>
           {t("tabFood")}
+        </button>
+        <button className={screen === "meals" ? "on" : ""} onClick={() => setScreen("meals")}>
+          {t("tabMeals")}
         </button>
       </nav>
       {/* Below the tabs, not in the header, so switching tabs never moves
