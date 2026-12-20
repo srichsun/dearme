@@ -1,54 +1,58 @@
-/* The lessons book: warm paper, one serif page at a time. */
+/* The lessons book: black page, white words, nothing else. */
 body.lessons-body {
   margin: 0;
-  background: #f4efe6;
-  color: #2b2722;
-  font-family: "Iowan Old Style", "Palatino", Georgia, "Noto Serif TC", serif;
+  background: #000;
+  color: #f2f2f2;
+  font-family: "Helvetica Neue", Helvetica, Arial, "PingFang TC", "Noto Sans TC", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-.l-center, .l-book { max-width: 640px; margin: 0 auto; padding: 1.25rem; box-sizing: border-box; }
-.l-center { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; }
+.l-center, .l-book { max-width: 600px; margin: 0 auto; padding: 1.5rem; box-sizing: border-box; }
+.l-center { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; text-align: center; }
 .l-book { min-height: 100vh; display: flex; flex-direction: column; }
-.l-soft { color: #8a8175; }
-.small { font-size: 0.85rem; }
+.l-soft { color: #666; }
+.small { font-size: 0.8rem; }
 .centred { text-align: center; }
-.l-error { color: #a8432a; }
-.l-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.l-error { color: #ff6b5b; }
+.l-row { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
 
 .l-btn {
-  font: inherit; cursor: pointer; border: 1px solid #2b2722; background: #2b2722; color: #f4efe6;
-  padding: 0.6rem 1.4rem; border-radius: 999px;
+  font: inherit; font-size: 0.85rem; letter-spacing: 0.15em; cursor: pointer;
+  border: 1px solid #f2f2f2; background: none; color: #f2f2f2; padding: 0.7rem 1.6rem; border-radius: 0;
 }
-.l-link { font: inherit; cursor: pointer; border: 0; background: none; color: #5d554b; padding: 0.4rem 0; font-size: 0.95rem; }
-.l-link:disabled { opacity: 0.3; cursor: default; }
-.l-link.danger { color: #a8432a; }
+.l-btn:hover { background: #f2f2f2; color: #000; }
+.l-link { font: inherit; cursor: pointer; border: 0; background: none; color: #777; padding: 0.4rem 0; font-size: 0.8rem; letter-spacing: 0.08em; }
+.l-link:hover { color: #f2f2f2; }
+.l-link:disabled { opacity: 0.2; cursor: default; }
+.l-link.danger { color: #a33; }
 
 .l-top { display: flex; justify-content: space-between; align-items: center; }
-.l-count { font-variant-numeric: tabular-nums; letter-spacing: 0.1em; color: #8a8175; font-size: 0.9rem; }
+.l-count { font-variant-numeric: tabular-nums; letter-spacing: 0.2em; color: #555; font-size: 0.75rem; }
 
-.l-toc { display: flex; flex-direction: column; border: 1px solid #ddd3c4; background: #faf6ef; border-radius: 10px; padding: 0.5rem; margin-top: 0.5rem; }
-.l-toc button { font: inherit; text-align: left; border: 0; background: none; padding: 0.55rem 0.75rem; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; color: inherit; border-radius: 6px; }
-.l-toc button:hover { background: #efe7da; }
-.l-toc hr { border: 0; border-top: 1px solid #ddd3c4; width: 100%; }
+.l-toc { display: flex; flex-direction: column; padding: 0.5rem 0; margin-top: 0.75rem; border-top: 1px solid #222; border-bottom: 1px solid #222; }
+.l-toc button { font: inherit; font-size: 0.95rem; text-align: left; border: 0; background: none; padding: 0.6rem 0; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; color: #bbb; }
+.l-toc button:hover { color: #fff; }
+.l-toc hr { border: 0; border-top: 1px solid #222; width: 100%; }
 
-.l-page { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2rem 0; }
-.l-cover { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
-.l-cover h1 { font-size: 2.4rem; font-weight: 500; margin: 0 0 0.5rem; }
-.l-cover .l-btn { margin-top: 1.5rem; }
+.l-page { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2.5rem 0; }
+.l-cover { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.l-cover h1 { font-size: 2rem; font-weight: 300; letter-spacing: 0.02em; margin: 0 0 0.5rem; }
+.l-cover .l-btn { margin-top: 2rem; }
 
-.l-quote { margin: 0; font-size: clamp(1.35rem, 4.5vw, 1.9rem); line-height: 1.5; }
-.l-quote p { margin: 0 0 0.6em; }
-.l-quote s { color: #a39a8d; }
+.l-quote { margin: 0; font-size: clamp(1.3rem, 4.5vw, 1.75rem); font-weight: 300; line-height: 1.6; }
+.l-quote p { margin: 0 0 0.7em; }
+.l-quote s { color: #555; }
 
-.l-list h2 { font-weight: 500; font-size: 1.6rem; margin: 0 0 1.25rem; }
+.l-list h2 { font-weight: 300; font-size: 1.5rem; margin: 0 0 1.5rem; }
 .l-list ul { list-style: none; padding: 0; margin: 0 0 1rem; }
-.l-list li { padding: 0.55rem 0; border-bottom: 1px solid #e4dccf; line-height: 1.45; font-size: 1.08rem; }
-.l-check { cursor: pointer; display: flex; gap: 0.75rem; align-items: flex-start; user-select: none; }
-.l-box { flex: none; width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; border: 1.5px solid #5d554b; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; }
-.l-check.done { color: #a39a8d; text-decoration: line-through; }
-.l-check.done .l-box { background: #2b2722; color: #f4efe6; border-color: #2b2722; text-decoration: none; }
+.l-list li { padding: 0.65rem 0; border-bottom: 1px solid #1a1a1a; line-height: 1.5; font-size: 1.02rem; font-weight: 300; }
+.l-check { cursor: pointer; display: flex; gap: 0.85rem; align-items: flex-start; user-select: none; }
+.l-box { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.3rem; border: 1px solid #777; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; }
+.l-check.done { color: #555; text-decoration: line-through; }
+.l-check.done .l-box { background: #f2f2f2; color: #000; border-color: #f2f2f2; text-decoration: none; }
 
-.l-editor { display: flex; flex-direction: column; gap: 0.75rem; }
+.l-editor { display: flex; flex-direction: column; gap: 0.9rem; }
 .l-editor input, .l-editor textarea {
-  font: inherit; font-size: 1.05rem; padding: 0.7rem; border: 1px solid #cfc4b3; border-radius: 8px; background: #fffdf8; color: inherit;
+  font: inherit; font-size: 1rem; padding: 0.7rem 0; border: 0; border-bottom: 1px solid #333; border-radius: 0; background: none; color: inherit; outline: none;
 }
+.l-editor input:focus, .l-editor textarea:focus { border-bottom-color: #f2f2f2; }
 .l-nav { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-bottom: env(safe-area-inset-bottom); }
