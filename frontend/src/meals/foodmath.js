@@ -92,6 +92,14 @@ export function cleanItems(items) {
   });
 }
 
+// A food typed in by hand: the item to save, or null without a name.
+export function manualItem(form) {
+  const name = (form.name || "").trim();
+  if (!name) return null;
+  const [item] = cleanItems([{ ...form, name, source: "model" }]);
+  return item;
+}
+
 export const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
 
 // A day's entries as four meals: each a flat list of the foods eaten and

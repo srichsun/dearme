@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, progress, scale, sumItems } from "./foodmath";
+import { bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, manualItem, progress, scale, sumItems } from "./foodmath";
 
 const est = {
   items: [{ name: "白飯", grams: 200, kcal: 280, protein: 5, carbs: 62, fat: 0.5 }],
@@ -93,5 +93,16 @@ describe("shiftDay", () => {
     expect(shiftDay("2026-12-20", -1)).toBe("2026-12-19");
     expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
     expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("manualItem", () => {
+  it("turns the typed form into an item, blanks as zero", () => {
+    expect(manualItem({ name: " 牛奶 ", grams: "50", kcal: "32", protein: "1.6", carbs: "", fat: "1.8" }))
+      .toEqual({ name: "牛奶", grams: 50, kcal: 32, protein: 1.6, carbs: 0, fat: 1.8, source: "model" });
+  });
+
+  it("needs a name", () => {
+    expect(manualItem({ name: "  ", kcal: "10" })).toBeNull();
   });
 });

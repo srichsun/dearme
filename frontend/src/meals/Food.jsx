@@ -3,7 +3,7 @@ import { authFetch, getJSON, postJSON } from "../api";
 import { MicIcon, StopIcon } from "../icons";
 import { transcribe, useLiveCaption, useRecorder } from "../speech";
 import FoodReport from "./FoodReport";
-import { NUTRIENTS, SLOTS, bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
+import { NUTRIENTS, SLOTS, bySlot, shiftDay, cleanItems, dropItem, editGrams, editItem, manualItem, progress, scale, shrinkImage, sumItems } from "./foodmath";
 import { appendSpoken } from "./flow";
 import { useLang } from "./i18n";
 
@@ -164,6 +164,21 @@ export default function Food() {
     setText("");
     setPhoto(null);
     load();
+  }
+
+  // A food typed in by hand, straight into one meal.
+  async function addManual(slot, form) {
+    const item = manualItem(form);
+    if (!item) return false;
+    const { ok } = await postJSON("/api/food", {
+      text: item.name, ...sumItems([item]), kind: "meal", source: "model", items: [item], slot,
+    });
+    if (!ok) {
+      setError(t("saveFailed"));
+      return false;
+    }
+    load();
+    return true;
   }
 
   // New grams for a logged food; the server scales its numbers.
@@ -461,10 +476,47 @@ export default function Food() {
                   </ul>
                 </>
               )}
+              {!viewDay && <ManualAdd t={t} onAdd={(form) => addManual(slot, form)} />}
             </div>
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+const BLANK = { name: "", grams: "", kcal: "", protein: "", carbs: "", fat: "" };
+
+// A small form under a meal: name, grams and the four numbers, by hand.
+function ManualAdd({ t, onAdd }) {
+  const [form, setForm] = useState(null);
+  if (!form) {
+    return <button type="button" className="clear addmanual" onClick={() => setForm(BLANK)}>{t("addItem")}</button>;
+  }
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  async function submit(e) {
+    e.preventDefault();
+    if (await onAdd(form)) setForm(null);
+  }
+  return (
+    <form className="manualadd" onSubmit={submit}>
+      <div className="manualname">
+        <input autoFocus placeholder={t("itemName")} value={form.name} onChange={set("name")} />
+        <input className="gramsin" inputMode="decimal" placeholder="g" value={form.grams} onChange={set("grams")} />
+        <small>g</small>
+      </div>
+      <div className="itemnums">
+        {NUTRIENTS.map((n) => (
+          <label key={n}>
+            <span>{n === "kcal" ? "kcal" : n[0].toUpperCase()}</span>
+            <input type="text" inputMode="decimal" value={form[n]} onChange={set(n)} />
+          </label>
+        ))}
+      </div>
+      <div className="manualbtns">
+        <button type="button" className="clear" onClick={() => setForm(null)}>{t("cancel")}</button>
+        <button type="submit" className="primary" disabled={!form.name.trim()}>{t("addIt")}</button>
+      </div>
+    </form>
   );
 }
