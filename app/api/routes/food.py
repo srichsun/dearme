@@ -14,7 +14,6 @@ from app.services.food import FoodError
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/food", tags=["food"])
 MAX_PHOTO = 6 * 1024 * 1024
-MAX_PHOTOS = 6
 
 
 def explain(exc: Exception) -> str:
@@ -63,8 +62,6 @@ async def estimate(
     if kind not in KINDS:
         raise HTTPException(status_code=422, detail="kind is meal or label")
     files = ([photo] if photo else []) + list(photos or [])
-    if len(files) > MAX_PHOTOS:
-        raise HTTPException(status_code=422, detail=f"At most {MAX_PHOTOS} photos")
     datas = [await f.read() for f in files]
     if not (text or "").strip() and not any(datas):
         raise HTTPException(status_code=422, detail="Say or show what was eaten")

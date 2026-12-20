@@ -16,9 +16,6 @@ async function send(path, method, body) {
   return res.ok ? res.json() : null;
 }
 
-// The server takes this many photos for one meal.
-const MAX_PHOTOS = 6;
-
 const SOURCE_KEY = { tfnd: "fromTable", model: "fromModel", label: "fromLabel", brand: "fromBrand", saved: "fromSaved" };
 
 // The food log. Say it, type it, or shoot it; the numbers come back in a
@@ -91,17 +88,13 @@ export default function Food() {
   useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
 
   async function pickPhotos(files) {
-    const list = Array.from(files || []).slice(0, MAX_PHOTOS);
+    const list = Array.from(files || []);
     if (!list.length) return;
     const added = await Promise.all(list.map(async (f) => {
       const small = await shrinkImage(f);
       return { file: small, preview: URL.createObjectURL(small) };
     }));
-    setPhotos((now) => {
-      const all = [...now, ...added];
-      all.slice(MAX_PHOTOS).forEach((p) => URL.revokeObjectURL(p.preview));
-      return all.slice(0, MAX_PHOTOS);
-    });
+    setPhotos((now) => [...now, ...added]);
   }
 
   function dropPhoto(idx) {

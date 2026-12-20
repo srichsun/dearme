@@ -145,12 +145,12 @@ def test_estimate_then_save_then_see_the_day(signed_in):
         files=[("photos", ("a.jpg", b"\xff\xd8\xff", "image/jpeg")), ("photos", ("b.jpg", b"\xff\xd8\xff", "image/jpeg"))],
     )
     assert several.status_code == 200 and several.json()["photo_url"] == "https://bucket/food/x.jpg"
-    too_many = client.post(
+    many = client.post(
         "/api/food/estimate",
         data={"text": "", "kind": "meal"},
-        files=[("photos", (f"{n}.jpg", b"\xff\xd8\xff", "image/jpeg")) for n in range(7)],
+        files=[("photos", (f"{n}.jpg", b"\xff\xd8\xff", "image/jpeg")) for n in range(10)],
     )
-    assert too_many.status_code == 422
+    assert many.status_code == 200
 
     saved = client.post("/api/food", json={
         "text": "水煮馬鈴薯 200g", **body["totals"], "items": body["items"], "source": body["source"],
