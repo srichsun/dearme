@@ -93,6 +93,9 @@ def test_the_model_is_asked_with_the_photo_attached(monkeypatch):
     assert seen["content"][0]["type"] == "text" and "一碗飯" in seen["content"][0]["text"]
     assert seen["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     seen.clear()
+    fe.estimate("早餐", [b"\xff\xd8", b"\xff\xd9"], "image/jpeg", "meal")
+    assert [c["type"] for c in seen["content"]] == ["text", "image_url", "image_url"]
+    seen.clear()
     fe.estimate("兩顆蛋", None, "image/jpeg", "meal")
     assert seen["vision"] is False and len(seen["content"]) == 1
 

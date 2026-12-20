@@ -61,11 +61,11 @@ class _Estimate(BaseModel):
     )
     note: str = Field(default="", description="one short line on what was assumed")
     is_label: bool = Field(
-        default=False, description="true when the photo is a nutrition facts label (營養標示), not the food itself"
+        default=False, description="true when the photo (or every photo) is a nutrition facts label (營養標示), not the food itself"
     )
 
 
-MEAL_PROMPT = """You estimate what a person ate. Break it into items with grams and nutrition for the amount eaten. Taiwanese portions unless told otherwise (一碗白飯 ≈ 200 g, 一份雞胸 ≈ 150 g, 一杯手搖飲 ≈ 500 ml). If there is a photo, judge portions from it and use the words as hints. Answer item names in the person's language. For a branded chain product (麥當勞, 7-Eleven, 全家, 星巴克, 摩斯…) use the brand's published Taiwan nutrition table if you know it and set published=true; otherwise estimate and leave it false. For table_name give the generic ingredient a food-composition table would list — for plain black coffee, tea or water give nothing, they are close to zero. If the photo is a nutrition facts label (營養標示) rather than the food, set is_label true, read the printed numbers exactly (per serving, servings per package) and return ONE item named after the product for the amount the person says they ate (the whole package if they don't say), table_name empty. Description: {text}"""
+MEAL_PROMPT = """You estimate what a person ate. Break it into items with grams and nutrition for the amount eaten. Taiwanese portions unless told otherwise (一碗白飯 ≈ 200 g, 一份雞胸 ≈ 150 g, 一杯手搖飲 ≈ 500 ml). If there is a photo, judge portions from it and use the words as hints. Several photos are one meal: count a food once even if it shows in more than one photo; a photo of a nutrition label gives that item's numbers as printed. Answer item names in the person's language. For a branded chain product (麥當勞, 7-Eleven, 全家, 星巴克, 摩斯…) use the brand's published Taiwan nutrition table if you know it and set published=true; otherwise estimate and leave it false. For table_name give the generic ingredient a food-composition table would list — for plain black coffee, tea or water give nothing, they are close to zero. If the photo is a nutrition facts label (營養標示) rather than the food, set is_label true, read the printed numbers exactly (per serving, servings per package) and return ONE item named after the product for the amount the person says they ate (the whole package if they don't say), table_name empty. Description: {text}"""
 
 LABEL_PROMPT = """This is a nutrition facts label (營養標示). Read the numbers exactly: per-serving values and servings per package. The person ate {portion}. Return ONE item named after the product with kcal, protein, carbs, fat for what was eaten, grams = serving size × servings eaten if shown. table_name empty. Words from the person: {text}"""
 
@@ -78,17 +78,25 @@ def _estimator(vision: bool):
     ).with_structured_output(_Estimate)
 
 
-def ask_model(text: str, photo: bytes | None, content_type: str, kind: str) -> _Estimate:
+def ask_model(text: str, photo: bytes | list[bytes] | None, content_type: str, kind: str) -> _Estimate:
+    photos = _as_list(photo)
     prompt = (
         LABEL_PROMPT.format(text=text or "(none)", portion=text or "the whole package")
         if kind == "label"
         else MEAL_PROMPT.format(text=text or "(see photo)")
     )
     content: list = [{"type": "text", "text": prompt}]
-    if photo:
-        b64 = base64.b64encode(photo).decode()
+    for data in photos:
+        b64 = base64.b64encode(data).decode()
         content.append({"type": "image_url", "image_url": {"url": f"data:{content_type};base64,{b64}"}})
-    return _estimator(vision=bool(photo)).invoke([HumanMessage(content=content)])
+    return _estimator(vision=bool(photos)).invoke([HumanMessage(content=content)])
+
+
+def _as_list(photo: bytes | list[bytes] | None) -> list[bytes]:
+    """One photo or several, as a list."""
+    if not photo:
+        return []
+    return [p for p in photo if p] if isinstance(photo, list) else [photo]
 
 
 def _far_apart(a: float, b: float) -> bool:
@@ -168,7 +176,7 @@ def check(estimate: _Estimate, kind: str, user_id: str | None = None, saved: lis
     return {"items": items, "totals": totals, "note": estimate.note, "source": source, "slot": slot}
 
 
-def estimate(text: str, photo: bytes | None = None, content_type: str = "image/jpeg", kind: str = "meal",
+def estimate(text: str, photo: bytes | list[bytes] | None = None, content_type: str = "image/jpeg", kind: str = "meal",
              user_id: str | None = None) -> dict:
     est = ask_model(text, photo, content_type, kind)
     if est.is_label:  # one photo button: the model tells a label from a plate

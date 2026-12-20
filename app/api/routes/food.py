@@ -14,6 +14,7 @@ from app.services.food import FoodError
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/food", tags=["food"])
 MAX_PHOTO = 6 * 1024 * 1024
+MAX_PHOTOS = 6
 
 
 def explain(exc: Exception) -> str:
@@ -55,35 +56,38 @@ async def estimate(
     text: str = Form(""),
     kind: str = Form("meal"),
     photo: UploadFile | None = File(default=None),
+    photos: list[UploadFile] = File(default=[]),
 ):
-    """Words and/or a photo in, numbers out. Nothing is saved; the photo is
-    stored so the save can point at it."""
+    """Words and/or photos in, numbers out. Several photos are one meal.
+    Nothing is saved; the first photo is stored so the save can point at it."""
     if kind not in KINDS:
         raise HTTPException(status_code=422, detail="kind is meal or label")
-    data = await photo.read() if photo else None
-    if not (text or "").strip() and not data:
+    files = ([photo] if photo else []) + list(photos or [])
+    if len(files) > MAX_PHOTOS:
+        raise HTTPException(status_code=422, detail=f"At most {MAX_PHOTOS} photos")
+    datas = [await f.read() for f in files]
+    if not (text or "").strip() and not any(datas):
         raise HTTPException(status_code=422, detail="Say or show what was eaten")
-    if data and len(data) > MAX_PHOTO:
+    if any(len(d) > MAX_PHOTO for d in datas):
         raise HTTPException(status_code=422, detail="Photo too large")
-    if data and not (photo.content_type or "").startswith("image/"):
+    if any(not (f.content_type or "").startswith("image/") for f in files):
         raise HTTPException(status_code=422, detail="Only image files")
+    content_type = files[0].content_type if files else "image/jpeg"
     try:
         # Words alone may be a correction to what's already logged.
-        if not data:
+        if not datas:
             changes = await run_in_threadpool(food_edit.plan, uid, text)
             if changes:
                 return {"mode": "edit", "changes": changes}
         # Off the event loop: the model call and web searches block for seconds.
-        result = await run_in_threadpool(
-            food_estimate.estimate, text, data, photo.content_type if photo else "image/jpeg", kind, uid
-        )
+        result = await run_in_threadpool(food_estimate.estimate, text, datas, content_type, kind, uid)
     except Exception as e:  # noqa: BLE001 — the model is the one thing here that fails in the wild
         log.exception("Food estimate failed")  # the whole traceback, in the logs
         raise HTTPException(status_code=502, detail=explain(e))  # the one line, on the screen
     photo_url = None
-    if data:
+    if datas:
         try:
-            _, photo_url = await run_in_threadpool(blobs.upload, f"food/{uid[:8]}", data, photo.content_type, ".jpg")
+            _, photo_url = await run_in_threadpool(blobs.upload, f"food/{uid[:8]}", datas[0], content_type, ".jpg")
         except Exception:  # noqa: BLE001 — a lost photo should not lose the numbers
             pass
     return {"kind": kind, **result, "photo_url": photo_url, "mode": "add"}

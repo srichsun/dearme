@@ -16,6 +16,9 @@ async function send(path, method, body) {
   return res.ok ? res.json() : null;
 }
 
+// The server takes this many photos for one meal.
+const MAX_PHOTOS = 6;
+
 const SOURCE_KEY = { tfnd: "fromTable", model: "fromModel", label: "fromLabel", brand: "fromBrand", saved: "fromSaved" };
 
 // The food log. Say it, type it, or shoot it; the numbers come back in a
@@ -26,7 +29,7 @@ export default function Food() {
   const sourceLabel = (source) => t(SOURCE_KEY[source] || "fromModel");
   const [day, setDay] = useState(null); // {day, logs, totals, targets}
   const [text, setText] = useState("");
-  const [photo, setPhoto] = useState(null); // {file, kind, preview}
+  const [photos, setPhotos] = useState([]); // [{file, preview}], several are one meal
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
@@ -82,23 +85,45 @@ export default function Food() {
     { stopAfterSilence: 1500 },
   );
 
-  // Free the preview's memory whenever the photo is replaced or cleared.
-  useEffect(() => () => photo && URL.revokeObjectURL(photo.preview), [photo]);
+  // Free each preview's memory when it is dropped or the screen goes.
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
 
-  async function pickPhoto(file, kind) {
-    if (!file) return;
-    const small = await shrinkImage(file);
-    setPhoto({ file: small, kind, preview: URL.createObjectURL(small) });
+  async function pickPhotos(files) {
+    const list = Array.from(files || []).slice(0, MAX_PHOTOS);
+    if (!list.length) return;
+    const added = await Promise.all(list.map(async (f) => {
+      const small = await shrinkImage(f);
+      return { file: small, preview: URL.createObjectURL(small) };
+    }));
+    setPhotos((now) => {
+      const all = [...now, ...added];
+      all.slice(MAX_PHOTOS).forEach((p) => URL.revokeObjectURL(p.preview));
+      return all.slice(0, MAX_PHOTOS);
+    });
+  }
+
+  function dropPhoto(idx) {
+    setPhotos((now) => {
+      URL.revokeObjectURL(now[idx].preview);
+      return now.filter((_, i) => i !== idx);
+    });
+  }
+
+  function clearPhotos() {
+    photos.forEach((p) => URL.revokeObjectURL(p.preview));
+    setPhotos([]);
   }
 
   async function estimate() {
-    if (busy || (!text.trim() && !photo)) return;
+    if (busy || (!text.trim() && !photos.length)) return;
     setBusy(true);
     setError("");
     const form = new FormData();
     form.append("text", text.trim());
-    form.append("kind", photo?.kind || "meal");
-    if (photo) form.append("photo", photo.file, "photo.jpg");
+    form.append("kind", "meal");
+    photos.forEach((p, n) => form.append("photos", p.file, `photo${n}.jpg`));
     const res = await authFetch("/api/food/estimate", { method: "POST", body: form });
     setBusy(false);
     if (!res.ok) {
@@ -162,7 +187,7 @@ export default function Food() {
     }
     setEst(null);
     setText("");
-    setPhoto(null);
+    clearPhotos();
     load();
   }
 
@@ -257,14 +282,14 @@ export default function Food() {
           {/* One button: the model tells a plate from a nutrition label. No
               `capture`, so iOS offers camera, library, or a file. */}
           <button type="button" className="ghost" onClick={() => mealPhotoRef.current?.click()}>📷 {t("photo")}</button>
-          <input ref={mealPhotoRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0], "meal"); e.target.value = ""; }} />
-          {photo && (
-            <span className="photopick">
-              <img src={photo.preview} alt="" />
-              <button type="button" className="habitdel" onClick={() => setPhoto(null)}>×</button>
+          <input ref={mealPhotoRef} type="file" accept="image/*" multiple hidden onChange={(e) => { pickPhotos(e.target.files); e.target.value = ""; }} />
+          {photos.map((p, idx) => (
+            <span className="photopick" key={p.preview}>
+              <img src={p.preview} alt="" />
+              <button type="button" className="habitdel" onClick={() => dropPhoto(idx)}>×</button>
             </span>
-          )}
-          <button type="button" className="primary" onClick={estimate} disabled={busy || (!text.trim() && !photo)} style={{ marginLeft: "auto" }}>
+          ))}
+          <button type="button" className="primary" onClick={estimate} disabled={busy || (!text.trim() && !photos.length)} style={{ marginLeft: "auto" }}>
             {busy && !est && !changes ? t("estimating") : t("send")}
           </button>
         </div>
