@@ -10,6 +10,7 @@ from app.models.entry import Entry
 from app.models.fact import CATEGORIES, Category, Fact
 from app.models.food import FoodItem, FoodLog, NutritionTarget
 from app.models.mantra import Mantra
+from app.models.lesson import LessonBook
 from app.models.meal import CATEGORIES as MEAL_CATEGORIES
 from app.models.meal import METHODS, PROTEINS, SEASONS, SOURCES, Meal
 from app.models.meal_note import NOTE_KINDS, MealNote
@@ -33,6 +34,7 @@ __all__ = [
     "Goal",
     "Habit",
     "HabitCheck",
+    "LessonBook",
     "Principle",
     "RewardVideo",
     "Mantra",

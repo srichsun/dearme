@@ -100,6 +100,15 @@ def meals_page():
     return FileResponse(_INDEX)
 
 
+@app.get("/lessons", include_in_schema=False)
+def lessons_page():
+    """The lessons book. Its content comes from /api/lessons after sign-in,
+    so the page itself holds nothing private."""
+    if not _INDEX.is_file():
+        raise HTTPException(status_code=404, detail="Frontend not built")
+    return FileResponse(_INDEX)
+
+
 # Serve the built React frontend (if present) so the whole app lives at one URL.
 # Mounted last, at "/", so the API routes above always take precedence; only
 # unmatched paths (the SPA and its assets) fall through to the static files.

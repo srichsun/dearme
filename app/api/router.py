@@ -10,6 +10,7 @@ from app.api.routes import (
     food,
     health,
     journal,
+    lessons,
     mantras,
     meals,
     profile,
@@ -31,3 +32,4 @@ api_router.include_router(questions.router)
 api_router.include_router(today.router)
 api_router.include_router(shopping.router)
 api_router.include_router(food.router)
+api_router.include_router(lessons.router)

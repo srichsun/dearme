@@ -131,6 +131,19 @@ def test_meals_page_is_404_without_a_build(tmp_path, monkeypatch):
     assert client.get("/meals").status_code == 404
 
 
+def test_lessons_page_is_the_frontend(tmp_path, monkeypatch):
+    from app import main
+
+    index = tmp_path / "index.html"
+    index.write_text("<!doctype html><title>app</title>")
+    monkeypatch.setattr(main, "_INDEX", index)
+
+    resp = client.get("/lessons")
+
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+
+
 def test_html_is_always_rechecked_and_assets_kept(tmp_path, monkeypatch, sqlite_db):
     """A phone with the site on its home screen must see a deploy on the
     next open: HTML says no-cache; the hashed assets may be kept a year."""
